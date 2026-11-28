@@ -1,0 +1,6 @@
+Plantify payment reconciliation update
+
+Back up your current project. Copy your existing backend/.env privately into the replacement backend folder. Keep your existing frontend environment settings, pointing at http://localhost:5000/api/v1 for local testing. No real credentials are included.
+Run npm ci in each folder, then npm run dev in each folder. Log in and refresh My Orders. The backend checks up to five recent pending orders against Maya by the order reference, including orders missing a payment row. It checks transaction identity, amount, currency and final status before updating records. Multiple or missing transactions remain unresolved. A failed verification is logged as PAYMENT RECONCILIATION in the backend terminal. Do not manually mark unverified orders paid.
+
+Existing database schema is assumed to support the fields and status values already used in your original checkout/webhook code (including payments.currency and checkout_attempts.status=completed). If the database rejects those fields or values, share the exact backend error and schema. No database migration was applied. Existing webhook signature checks are retained. This patch does not implement atomic cross-table transactions, refunds or cart cleanup. No live sandbox or database testing was performed.

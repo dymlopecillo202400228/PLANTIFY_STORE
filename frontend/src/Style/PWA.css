@@ -1,0 +1,220 @@
+.pwa-bottom-nav {
+  display: none;
+}
+
+.pwa-offline {
+  position: sticky;
+  top: 0;
+  z-index: 1100;
+  background: #fff0c9;
+  color: #593b00;
+  padding: 12px;
+  text-align: center;
+  font-size: 14px;
+}
+
+.pwa-install {
+  margin: 8px auto;
+  padding: 12px 20px;
+  background: #216943;
+  color: white;
+  border: 0;
+  border-radius: 10px;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.pwa-detail {
+  max-width: 720px;
+  margin: 24px auto;
+  padding: 20px;
+}
+
+.pwa-detail img {
+  width: 100%;
+  max-height: 360px;
+  object-fit: contain;
+}
+
+.pwa-detail button,
+.pwa-detail a {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  padding: 10px;
+}
+
+.pwa-detail button {
+  background: #216943;
+  color: white;
+  border: 0;
+  border-radius: 8px;
+}
+
+@media (max-width: 800px) {
+  body {
+    overflow-x: hidden;
+    font-size: 14px;
+  }
+
+  .app-container.pwa-mobile {
+    padding-bottom: calc(
+      76px + env(safe-area-inset-bottom)
+    );
+  }
+
+  .pwa-mobile .pwa-bottom-nav {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+    background: #ffffff;
+    border-top: 1px solid #dbe6d9;
+    padding: 6px 2px;
+    padding-bottom: calc(
+      6px + env(safe-area-inset-bottom)
+    );
+    box-sizing: border-box;
+    z-index: 99999;
+    pointer-events: auto;
+    box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.05);
+  }
+
+  .pwa-bottom-nav a {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 48px;
+    min-width: 44px;
+    flex: 1;
+    gap: 4px;
+    color: #466052;
+    text-decoration: none;
+    font-family: Arial, sans-serif;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    pointer-events: auto;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .pwa-bottom-nav a svg,
+  .pwa-bottom-nav a span {
+    pointer-events: none;
+  }
+
+  .pwa-bottom-nav a.active {
+    color: #216943;
+    font-weight: 700;
+  }
+
+  .pwa-bottom-nav a:active {
+    background: #edf5ee;
+    border-radius: 10px;
+  }
+
+  .pwa-mobile .plantify-mobile-toggle,
+  .pwa-mobile .plantify-nav-menu {
+    display: none !important;
+  }
+
+  .pwa-mobile .plantify-ai {
+    z-index: 9000 !important;
+    pointer-events: none;
+  }
+
+  .pwa-mobile .plantify-ai-launcher {
+    bottom: calc(
+      85px + env(safe-area-inset-bottom)
+    ) !important;
+    z-index: 9001 !important;
+    pointer-events: auto;
+  }
+
+  .pwa-mobile .plantify-ai-window {
+    bottom: calc(
+      145px + env(safe-area-inset-bottom)
+    ) !important;
+    max-height: calc(100dvh - 180px);
+    z-index: 9002 !important;
+    pointer-events: auto;
+  }
+
+  .plantify-shop .product-grid {
+    grid-template-columns:
+      repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+  }
+
+  .plantify-shop .product-image-wrap {
+    height: auto !important;
+    aspect-ratio: 1;
+  }
+
+  .plantify-shop .product-info {
+    padding: 10px !important;
+    min-width: 0;
+  }
+
+  .plantify-shop .product-bottom {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .plantify-shop .add-cart-btn {
+    min-height: 44px;
+    width: 100%;
+    justify-content: center;
+    padding: 8px !important;
+    font-size: 12px;
+  }
+
+  .plantify-shop .product-name {
+    font-size: 15px;
+    overflow-wrap: anywhere;
+  }
+
+  .plantify-shop .product-description {
+    font-size: 13px;
+  }
+
+  .plantify-shop .product-price {
+    font-size: 16px;
+  }
+
+  .plantify-shop .category-btn {
+    min-height: 44px;
+  }
+
+  .cart-checkout-btn,
+  .checkout-submit {
+    min-height: 48px;
+  }
+
+  .pwa-mobile .cart-summary,
+  .pwa-mobile .checkout-summary {
+    min-width: 0;
+  }
+
+  .pwa-mobile .cart-checkout-btn,
+  .pwa-mobile .checkout-submit {
+    position: sticky;
+    bottom: calc(
+      76px + env(safe-area-inset-bottom)
+    );
+    z-index: 5;
+  }
+
+  .pwa-mobile input,
+  .pwa-mobile select {
+    min-height: 44px;
+  }
+}
