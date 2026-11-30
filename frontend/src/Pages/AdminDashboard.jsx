@@ -55,9 +55,7 @@ const extractRecords = (body, kind) => {
   const result = candidates.find(Array.isArray);
 
   if (!result) {
-    throw new Error(
-      `Invalid ${kind} response from server.`
-    );
+    throw new Error(`Invalid ${kind} response from server.`);
   }
 
   return result;
@@ -77,17 +75,15 @@ function Overview() {
       setError("");
 
       try {
-        const [
-          dashboardResponse,
-          ordersResponse
-        ] = await Promise.all([
-          api.get("/admin/dashboard", {
-            signal: controller.signal
-          }),
-          api.get("/admin/orders", {
-            signal: controller.signal
-          })
-        ]);
+        const [dashboardResponse, ordersResponse] =
+          await Promise.all([
+            api.get("/admin/dashboard", {
+              signal: controller.signal
+            }),
+            api.get("/admin/orders", {
+              signal: controller.signal
+            })
+          ]);
 
         const dashboard =
           dashboardResponse.data?.stats ||
@@ -126,8 +122,7 @@ function Overview() {
 
   const paidOrders = orders.filter(
     order =>
-      String(order.payment_status).toLowerCase() ===
-      "paid"
+      String(order.payment_status).toLowerCase() === "paid"
   );
 
   const revenue = paidOrders.reduce(
@@ -144,7 +139,7 @@ function Overview() {
       </div>
 
       {error && (
-        <div className="error-message">
+        <div className="error-message" role="alert">
           {error}
         </div>
       )}
@@ -155,18 +150,14 @@ function Overview() {
           <strong>
             {loading
               ? "..."
-              : stats.totalCustomers ??
-                stats.customers ??
-                0}
+              : stats.totalCustomers ?? stats.customers ?? 0}
           </strong>
           <Users size={26} />
         </div>
 
         <div className="sp-stat green">
           <span>Total Revenue</span>
-          <strong>
-            {loading ? "..." : money(revenue)}
-          </strong>
+          <strong>{loading ? "..." : money(revenue)}</strong>
           <Wallet size={26} />
         </div>
 
@@ -175,9 +166,7 @@ function Overview() {
           <strong>
             {loading
               ? "..."
-              : stats.totalProducts ??
-                stats.products ??
-                0}
+              : stats.totalProducts ?? stats.products ?? 0}
           </strong>
           <Package size={26} />
         </div>
@@ -187,9 +176,7 @@ function Overview() {
           <strong>
             {loading
               ? "..."
-              : stats.totalOrders ??
-                stats.orders ??
-                orders.length}
+              : stats.totalOrders ?? stats.orders ?? orders.length}
           </strong>
           <ShoppingBag size={26} />
         </div>
@@ -215,20 +202,13 @@ function Overview() {
             <tbody>
               {orders.slice(0, 8).map(order => (
                 <tr key={order.id}>
-                  <td>
-                    {String(order.id).slice(0, 8)}
-                  </td>
-
+                  <td>{String(order.id).slice(0, 8)}</td>
                   <td>
                     {order.customer_name ||
                       order.full_name ||
                       "Customer"}
                   </td>
-
-                  <td>
-                    {money(order.total_amount)}
-                  </td>
-
+                  <td>{money(order.total_amount)}</td>
                   <td>
                     <span
                       className={`sp-payment-status ${
@@ -243,9 +223,7 @@ function Overview() {
 
               {!orders.length && !loading && (
                 <tr>
-                  <td colSpan="4">
-                    No orders found.
-                  </td>
+                  <td colSpan="4">No orders found.</td>
                 </tr>
               )}
             </tbody>
@@ -266,10 +244,7 @@ function Records({ kind }) {
   const [updatingId, setUpdatingId] = useState("");
 
   const isOrders = kind === "orders";
-
-  const title =
-    kind.charAt(0).toUpperCase() +
-    kind.slice(1);
+  const title = kind.charAt(0).toUpperCase() + kind.slice(1);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -279,12 +254,9 @@ function Records({ kind }) {
       setError("");
 
       try {
-        const response = await api.get(
-          `/admin/${kind}`,
-          {
-            signal: controller.signal
-          }
-        );
+        const response = await api.get(`/admin/${kind}`, {
+          signal: controller.signal
+        });
 
         const records = extractRecords(
           response.data,
@@ -319,9 +291,7 @@ function Records({ kind }) {
       order.payment_status || ""
     ).toLowerCase();
 
-    if (paymentStatus === "paid") {
-      return "paid";
-    }
+    if (paymentStatus === "paid") return "paid";
 
     if (
       paymentStatus === "cancelled" ||
@@ -342,9 +312,7 @@ function Records({ kind }) {
         "Are you sure you want to cancel this order?"
       );
 
-      if (!confirmed) {
-        return;
-      }
+      if (!confirmed) return;
     }
 
     setError("");
@@ -370,10 +338,7 @@ function Records({ kind }) {
       setRows(current =>
         current.map(row =>
           row.id === order.id
-            ? {
-                ...row,
-                ...updatedOrder
-              }
+            ? { ...row, ...updatedOrder }
             : row
         )
       );
@@ -415,9 +380,7 @@ function Records({ kind }) {
     <section className="sp-overview">
       <div className="sp-page-heading">
         <h1>Manage {title}</h1>
-        <p>
-          View and manage your Plantify {kind}.
-        </p>
+        <p>View and manage your Plantify {kind}.</p>
       </div>
 
       {error && (
@@ -427,28 +390,19 @@ function Records({ kind }) {
       )}
 
       {success && (
-        <div
-          className="sp-order-success"
-          role="status"
-        >
+        <div className="sp-order-success" role="status">
           {success}
         </div>
       )}
 
       <div
         className={`sp-record-summary ${
-          kind === "users"
-            ? "sp-hide-summary"
-            : ""
+          kind === "users" ? "sp-hide-summary" : ""
         }`}
       >
         <div className="sp-stat blue">
           <span>Total {title}</span>
-
-          <strong>
-            {loading ? "..." : rows.length}
-          </strong>
-
+          <strong>{loading ? "..." : rows.length}</strong>
           <ShoppingBag size={26} />
         </div>
       </div>
@@ -462,15 +416,12 @@ function Records({ kind }) {
         <div className="sp-record-toolbar">
           <div className="sp-record-search">
             <Search size={19} />
-
             <input
               type="search"
               className="sp-search"
               placeholder={`Search ${kind}...`}
               value={search}
-              onChange={e =>
-                setSearch(e.target.value)
-              }
+              onChange={e => setSearch(e.target.value)}
             />
           </div>
 
@@ -478,9 +429,7 @@ function Records({ kind }) {
             type="button"
             className="primary-button"
             disabled={loading}
-            onClick={() =>
-              setRefresh(value => value + 1)
-            }
+            onClick={() => setRefresh(value => value + 1)}
           >
             <RefreshCw size={17} />
             Refresh Data
@@ -489,10 +438,7 @@ function Records({ kind }) {
 
         {loading ? (
           <div className="admin-empty-state">
-            <RefreshCw
-              size={35}
-              className="sp-spinning"
-            />
+            <RefreshCw size={35} className="sp-spinning" />
             <p>Loading {kind}...</p>
           </div>
         ) : (
@@ -508,20 +454,13 @@ function Records({ kind }) {
                         "Payment",
                         "Manage Status"
                       ].map(heading => (
-                        <th key={heading}>
-                          {heading}
-                        </th>
+                        <th key={heading}>{heading}</th>
                       ))
-                    : [
-                        "Name",
-                        "Email",
-                        "Phone",
-                        "Role"
-                      ].map(heading => (
-                        <th key={heading}>
-                          {heading}
-                        </th>
-                      ))}
+                    : ["Name", "Email", "Phone", "Role"].map(
+                        heading => (
+                          <th key={heading}>{heading}</th>
+                        )
+                      )}
                 </tr>
               </thead>
 
@@ -530,20 +469,13 @@ function Records({ kind }) {
                   <tr key={row.id}>
                     {isOrders ? (
                       <>
-                        <td>
-                          {String(row.id).slice(0, 8)}
-                        </td>
-
+                        <td>{String(row.id).slice(0, 8)}</td>
                         <td>
                           {row.customer_name ||
                             row.full_name ||
                             "—"}
                         </td>
-
-                        <td>
-                          {money(row.total_amount)}
-                        </td>
-
+                        <td>{money(row.total_amount)}</td>
                         <td>
                           <span
                             className={`sp-payment-status ${getPaymentStatus(
@@ -553,15 +485,13 @@ function Records({ kind }) {
                             {getPaymentStatus(row)}
                           </span>
                         </td>
-
                         <td>
                           <select
                             className="sp-order-status-select"
                             value={getPaymentStatus(row)}
                             disabled={
                               updatingId === row.id ||
-                              getPaymentStatus(row) ===
-                                "paid"
+                              getPaymentStatus(row) === "paid"
                             }
                             onChange={e =>
                               updateOrderStatus(
@@ -571,14 +501,8 @@ function Records({ kind }) {
                             }
                             aria-label={`Manage order ${row.id} status`}
                           >
-                            <option value="pending">
-                              Pending
-                            </option>
-
-                            <option value="paid">
-                              Paid
-                            </option>
-
+                            <option value="pending">Pending</option>
+                            <option value="paid">Paid</option>
                             <option value="cancelled">
                               Cancelled
                             </option>
@@ -598,11 +522,8 @@ function Records({ kind }) {
                             row.name ||
                             "Unnamed User"}
                         </td>
-
                         <td>{row.email || "—"}</td>
-
                         <td>{row.phone || "—"}</td>
-
                         <td>
                           <span className="sp-role">
                             {row.role || "Unknown"}
@@ -618,12 +539,8 @@ function Records({ kind }) {
                     <td colSpan={isOrders ? 5 : 4}>
                       <div className="admin-empty-state">
                         <ShoppingBag size={42} />
-
                         <h3>No records found</h3>
-
-                        <p>
-                          Try another search or refresh.
-                        </p>
+                        <p>Try another search or refresh.</p>
                       </div>
                     </td>
                   </tr>
@@ -635,8 +552,7 @@ function Records({ kind }) {
 
         {!loading && (
           <div className="sp-record-footer">
-            Showing {filtered.length} of{" "}
-            {rows.length} {kind}
+            Showing {filtered.length} of {rows.length} {kind}
           </div>
         )}
       </section>
@@ -648,13 +564,8 @@ function ProductPage({ add }) {
   return (
     <div className="sp-product-page">
       <div className="sp-page-heading">
-        <h1>
-          {add
-            ? "Add New Product"
-            : "Manage Products"}
-        </h1>
+        <h1>{add ? "Add New Product" : "Manage Products"}</h1>
       </div>
-
       <AdminProducts />
     </div>
   );
@@ -662,12 +573,10 @@ function ProductPage({ add }) {
 
 export default function AdminDashboard() {
   const { user, logout } = useAuth();
-
   const navigate = useNavigate();
   const location = useLocation();
 
-  const [mobileOpen, setMobileOpen] =
-    useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
 
   const links = [
     {
@@ -711,13 +620,27 @@ export default function AdminDashboard() {
     setMobileOpen(false);
   }, [location.pathname]);
 
+  useEffect(() => {
+    const handleEscape = event => {
+      if (event.key === "Escape") {
+        setMobileOpen(false);
+      }
+    };
+
+    document.addEventListener("keydown", handleEscape);
+
+    return () => {
+      document.removeEventListener(
+        "keydown",
+        handleEscape
+      );
+    };
+  }, []);
+
   const handleLogout = async () => {
     try {
       await logout();
-
-      navigate("/login", {
-        replace: true
-      });
+      navigate("/login", { replace: true });
     } catch (error) {
       console.error("Admin logout failed:", error);
     }
@@ -725,6 +648,10 @@ export default function AdminDashboard() {
 
   const closeSidebar = () => {
     setMobileOpen(false);
+  };
+
+  const toggleSidebar = () => {
+    setMobileOpen(current => !current);
   };
 
   return (
@@ -742,6 +669,7 @@ export default function AdminDashboard() {
         className={`sp-sidebar ${
           mobileOpen ? "sp-sidebar-open" : ""
         }`}
+        aria-hidden={!mobileOpen}
       >
         <div className="sp-brand">
           <Leaf size={30} />
@@ -757,9 +685,7 @@ export default function AdminDashboard() {
           </button>
         </div>
 
-        <p className="sp-sidebar-label">
-          MANAGEMENT
-        </p>
+        <p className="sp-sidebar-label">MANAGEMENT</p>
 
         <nav className="sp-sidebar-nav">
           {links.map(link => {
@@ -797,11 +723,13 @@ export default function AdminDashboard() {
           <button
             type="button"
             className="sp-mobile-menu"
-            aria-label="Toggle admin menu"
-            aria-expanded={mobileOpen}
-            onClick={() =>
-              setMobileOpen(value => !value)
+            aria-label={
+              mobileOpen
+                ? "Close admin menu"
+                : "Open admin menu"
             }
+            aria-expanded={mobileOpen}
+            onClick={toggleSidebar}
           >
             {mobileOpen ? (
               <X size={24} />
@@ -827,10 +755,7 @@ export default function AdminDashboard() {
 
         <div className="sp-content">
           <Routes>
-            <Route
-              index
-              element={<Overview />}
-            />
+            <Route index element={<Overview />} />
 
             <Route
               path="customers"
