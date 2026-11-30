@@ -1,3 +1,4 @@
+
 import express from "express";
 import { supabase } from "../config/Supabase.js";
 import {
@@ -7,7 +8,8 @@ import {
 
 const router = express.Router();
 
-router.use(authenticateUser, authorizeAdmin);
+router.use(authenticateUser);
+router.use(authorizeAdmin);
 
 const handleError = (res, error, message) => {
   console.error(message, error);
@@ -23,74 +25,58 @@ const handleError = (res, error, message) => {
 
 router.get("/dashboard", async (req, res) => {
   try {
-    const [products, orders, customers] =
-      await Promise.all([
-        supabase
-          .from("products")
-          .select("*"),
+    const [
+      productsResult,
+      ordersResult,
+      customersResult,
+      paidOrdersResult
+    ] = await Promise.all([
+      supabase
+        .from("products")
+        .select("id", { count: "exact", head: true }),
 
-        supabase
-          .from("orders")
-          .select("*"),
+      supabase
+        .from("orders")
+        .select("id", { count: "exact", head: true }),
 
-        supabase
-          .from("profiles")
-          .select("*")
-          .eq("role", "customer")
-      ]);
+      supabase
+        .from("profiles")
+        .select("id", { count: "exact", head: true })
+        .eq("role", "customer"),
 
-    if (products.error) {
-      return handleError(
-        res,
-        products.error,
-        "Unable to load products."
-      );
+      supabase
+        .from("orders")
+        .select("total_amount")
+        .eq("payment_status", "paid")
+    ]);
+
+    const errors = [
+      productsResult.error,
+      ordersResult.error,
+      customersResult.error,
+      paidOrdersResult.error
+    ].filter(Boolean);
+
+    if (errors.length) {
+      throw errors[0];
     }
 
-    if (orders.error) {
-      return handleError(
-        res,
-        orders.error,
-        "Unable to load orders."
-      );
-    }
-
-    if (customers.error) {
-      return handleError(
-        res,
-        customers.error,
-        "Unable to load customers."
-      );
-    }
-
-    const productList = products.data || [];
-    const orderList = orders.data || [];
-    const customerList = customers.data || [];
-
-    const paidOrders = orderList.filter(
-      order => order.payment_status === "paid"
-    );
-
-    const totalSales = paidOrders.reduce(
-      (total, order) =>
-        total + Number(
-          order.total_amount ??
-          order.total ??
-          0
-        ),
-      0
-    );
+    const totalRevenue =
+      paidOrdersResult.data?.reduce(
+        (total, order) =>
+          total + Number(order.total_amount || 0),
+        0
+      ) || 0;
 
     return res.status(200).json({
       success: true,
       stats: {
-        totalProducts: productList.length,
-        totalOrders: orderList.length,
-        totalCustomers: customerList.length,
-        totalSales
+        totalProducts: productsResult.count || 0,
+        totalOrders: ordersResult.count || 0,
+        totalCustomers: customersResult.count || 0,
+        totalRevenue
       }
     });
-
   } catch (error) {
     return handleError(
       res,
@@ -100,34 +86,21 @@ router.get("/dashboard", async (req, res) => {
   }
 });
 
-router.get("/orders", async (req, res) => {
+router.get("/users", async (req, res) => {
   try {
     const { data, error } = await supabase
-      .from("orders")
-      .select("*")
-      .order("created_at", {
-        ascending: false
-      });
+      .from("profiles")
+      .select("id, full_name, email, phone, role, created_at")
+      .order("created_at", { ascending: false });
 
-    if (error) {
-      return handleError(
-        res,
-        error,
-        "Unable to load orders."
-      );
-    }
+    if (error) throw error;
 
     return res.status(200).json({
       success: true,
-      orders: data || []
+      users: data || []
     });
-
   } catch (error) {
-    return handleError(
-      res,
-      error,
-      "Unable to load orders."
-    );
+    return handleError(res, error, "Unable to load users.");
   }
 });
 
@@ -135,74 +108,107 @@ router.get("/customers", async (req, res) => {
   try {
     const { data, error } = await supabase
       .from("profiles")
-      .select("*")
-      .eq("role", "customer");
+      .select("id, full_name, email, phone, role, created_at")
+      .eq("role", "customer")
+      .order("created_at", { ascending: false });
 
-    if (error) {
-      return handleError(
-        res,
-        error,
-        "Unable to load customers."
-      );
-    }
-
-    const customers = (data || []).map(
-      customer => ({
-        id: customer.id,
-        full_name: customer.full_name || "",
-        email: customer.email || "",
-        phone: customer.phone || "",
-        role: customer.role
-      })
-    );
+    if (error) throw error;
 
     return res.status(200).json({
       success: true,
-      customers
+      customers: data || []
     });
-
   } catch (error) {
-    return handleError(
-      res,
-      error,
-      "Unable to load customers."
-    );
+    return handleError(res, error, "Unable to load customers.");
   }
 });
 
-router.get("/users", async (req, res) => {
+router.get("/orders", async (req, res) => {
   try {
     const { data, error } = await supabase
-      .from("profiles")
-      .select("*");
+      .from("orders")
+      .select("*")
+      .order("created_at", { ascending: false });
 
-    if (error) {
-      return handleError(
-        res,
-        error,
-        "Unable to load users."
-      );
-    }
-
-    const users = (data || []).map(user => ({
-      id: user.id,
-      full_name: user.full_name || user.name || "",
-      email: user.email || "",
-      phone: user.phone || "",
-      role: user.role || "unknown",
-      created_at: user.created_at || null
-    }));
+    if (error) throw error;
 
     return res.status(200).json({
       success: true,
-      users
+      orders: data || []
     });
+  } catch (error) {
+    return handleError(res, error, "Unable to load orders.");
+  }
+});
 
+router.patch("/orders/:id/status", async (req, res) => {
+  const orderId = req.params.id;
+
+  const paymentStatus = String(
+    req.body?.payment_status || ""
+  ).toLowerCase();
+
+  const allowedStatuses = [
+    "pending",
+    "paid",
+    "cancelled"
+  ];
+
+  if (!allowedStatuses.includes(paymentStatus)) {
+    return res.status(422).json({
+      success: false,
+      message:
+        "Payment status must be pending, paid, or cancelled."
+    });
+  }
+
+  try {
+    const { data: order, error: orderError } =
+      await supabase
+        .from("orders")
+        .select("id, status, payment_status")
+        .eq("id", orderId)
+        .maybeSingle();
+
+    if (orderError) throw orderError;
+
+    if (!order) {
+      return res.status(404).json({
+        success: false,
+        message: "Order not found."
+      });
+    }
+
+    const orderStatus =
+      paymentStatus === "paid"
+        ? "confirmed"
+        : paymentStatus === "cancelled"
+          ? "cancelled"
+          : "pending_payment";
+
+    const { data: updatedOrder, error: updateError } =
+      await supabase
+        .from("orders")
+        .update({
+          status: orderStatus,
+          payment_status: paymentStatus
+        })
+        .eq("id", orderId)
+        .select("*")
+        .single();
+
+    if (updateError) throw updateError;
+
+    return res.status(200).json({
+      success: true,
+      message: "Order payment status updated successfully.",
+      order: updatedOrder
+    });
   } catch (error) {
     return handleError(
       res,
       error,
-      "Unable to load users."
+      "Unable to update order payment status."
     );
   }
 });

@@ -1115,6 +1115,72 @@
 .sp-spinning {
   animation: sp-spin 1s linear infinite;
 }
+.sp-order-status-select {
+  width: 145px;
+  min-height: 40px;
+  padding: 9px 12px;
+  border: 1px solid #dce7d9;
+  border-radius: 10px;
+  background: #f8fbf7;
+  color: #24583c;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  outline: none;
+}
+
+.sp-order-status-select:focus {
+  border-color: #24583c;
+  box-shadow: 0 0 0 3px rgba(36, 88, 60, 0.12);
+}
+
+.sp-order-status-select:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.sp-order-updating {
+  display: block;
+  margin-top: 6px;
+  color: #718575;
+  font-size: 11px;
+}
+
+.sp-order-success {
+  margin-bottom: 18px;
+  padding: 13px 16px;
+  border: 1px solid #cce5cf;
+  border-radius: 10px;
+  background: #edf8ef;
+  color: #216943;
+  font-size: 14px;
+}
+
+.sp-payment-status.paid {
+  background: #e0eddd;
+  color: #216943;
+}
+
+.sp-payment-status.pending {
+  background: #fff0d5;
+  color: #a66a08;
+}
+
+.sp-payment-status.cancelled {
+  background: #fde8e8;
+  color: #b42323;
+}
+
+@media (max-width: 768px) {
+  .sp-order-status-select {
+    width: 125px;
+    min-height: 44px;
+  }
+
+  .sp-records .admin-products-table {
+    min-width: 800px;
+  }
+}
 
 @keyframes sp-spin {
   from {
