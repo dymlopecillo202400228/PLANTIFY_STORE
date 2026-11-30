@@ -1,3 +1,4 @@
+
 import { NavLink, useNavigate } from "react-router-dom";
 import {
   House,
@@ -16,7 +17,7 @@ export default function BottomNav() {
   const handleLogout = async () => {
     try {
       await logout();
-      navigate("/login");
+      navigate("/login", { replace: true });
     } catch (error) {
       console.error("Logout failed:", error);
     }
@@ -57,7 +58,7 @@ export default function BottomNav() {
   return (
     <nav
       className="pwa-bottom-nav"
-      aria-label="Mobile navigation"
+      aria-label="Customer mobile navigation"
     >
       {navigation.map(({ path, icon: Icon, label }) => (
         <NavLink
