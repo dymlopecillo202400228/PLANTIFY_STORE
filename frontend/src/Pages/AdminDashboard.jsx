@@ -23,7 +23,8 @@ import {
   Wallet,
   ChartColumn,
   RefreshCw,
-  Search
+  Search,
+  X
 } from "lucide-react";
 
 import api from "../ApiClient/api";
@@ -76,15 +77,17 @@ function Overview() {
       setError("");
 
       try {
-        const [dashboardResponse, ordersResponse] =
-          await Promise.all([
-            api.get("/admin/dashboard", {
-              signal: controller.signal
-            }),
-            api.get("/admin/orders", {
-              signal: controller.signal
-            })
-          ]);
+        const [
+          dashboardResponse,
+          ordersResponse
+        ] = await Promise.all([
+          api.get("/admin/dashboard", {
+            signal: controller.signal
+          }),
+          api.get("/admin/orders", {
+            signal: controller.signal
+          })
+        ]);
 
         const dashboard =
           dashboardResponse.data?.stats ||
@@ -222,7 +225,9 @@ function Overview() {
                       "Customer"}
                   </td>
 
-                  <td>{money(order.total_amount)}</td>
+                  <td>
+                    {money(order.total_amount)}
+                  </td>
 
                   <td>
                     <span
@@ -707,19 +712,29 @@ export default function AdminDashboard() {
   }, [location.pathname]);
 
   const handleLogout = async () => {
-    await logout();
-    navigate("/login", {
-      replace: true
-    });
+    try {
+      await logout();
+
+      navigate("/login", {
+        replace: true
+      });
+    } catch (error) {
+      console.error("Admin logout failed:", error);
+    }
+  };
+
+  const closeSidebar = () => {
+    setMobileOpen(false);
   };
 
   return (
     <div className="sp-admin">
       {mobileOpen && (
         <button
+          type="button"
           className="sp-sidebar-overlay"
           aria-label="Close sidebar"
-          onClick={() => setMobileOpen(false)}
+          onClick={closeSidebar}
         />
       )}
 
@@ -731,6 +746,15 @@ export default function AdminDashboard() {
         <div className="sp-brand">
           <Leaf size={30} />
           <span>Plantify</span>
+
+          <button
+            type="button"
+            className="sp-sidebar-close"
+            onClick={closeSidebar}
+            aria-label="Close admin sidebar"
+          >
+            <X size={22} />
+          </button>
         </div>
 
         <p className="sp-sidebar-label">
@@ -746,6 +770,7 @@ export default function AdminDashboard() {
                 key={link.path}
                 to={link.path}
                 end={link.path === "/admin"}
+                onClick={closeSidebar}
                 className={({ isActive }) =>
                   isActive ? "active" : ""
                 }
@@ -772,12 +797,17 @@ export default function AdminDashboard() {
           <button
             type="button"
             className="sp-mobile-menu"
-            aria-label="Open admin menu"
+            aria-label="Toggle admin menu"
+            aria-expanded={mobileOpen}
             onClick={() =>
               setMobileOpen(value => !value)
             }
           >
-            <Menu size={24} />
+            {mobileOpen ? (
+              <X size={24} />
+            ) : (
+              <Menu size={24} />
+            )}
           </button>
 
           <span className="sp-topbar-title">

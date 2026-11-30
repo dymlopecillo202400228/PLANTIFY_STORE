@@ -1,15 +1,26 @@
-import { NavLink } from "react-router-dom";
+import { NavLink, useNavigate } from "react-router-dom";
 import {
   House,
   Sprout,
   ShoppingCart,
   User,
-  Bot
+  Bot,
+  LogOut
 } from "lucide-react";
 import { useAuth } from "../Context/AuthContext";
 
 export default function BottomNav() {
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+
+  const handleLogout = async () => {
+    try {
+      await logout();
+      navigate("/login");
+    } catch (error) {
+      console.error("Logout failed:", error);
+    }
+  };
 
   const navigation = [
     {
@@ -62,6 +73,18 @@ export default function BottomNav() {
           <span>{label}</span>
         </NavLink>
       ))}
+
+      {user && user.role !== "admin" && (
+        <button
+          type="button"
+          className="pwa-bottom-logout"
+          onClick={handleLogout}
+          aria-label="Logout"
+        >
+          <LogOut size={22} />
+          <span>Logout</span>
+        </button>
+      )}
     </nav>
   );
 }
