@@ -1,4 +1,5 @@
-﻿import { useEffect, useState } from "react";
+﻿
+import { useEffect, useState, useCallback } from "react";
 import { Link } from "react-router-dom";
 import {
   FolderPlus,
@@ -21,36 +22,48 @@ export default function AdminCategories() {
   const [description, setDescription] = useState("");
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(false);
+  const [loadingCategories, setLoadingCategories] = useState(true);
   const [deletingId, setDeletingId] = useState("");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
-  const loadCategories = async () => {
+  const loadCategories = useCallback(async () => {
+    setLoadingCategories(true);
+
     try {
       const response = await api.get("/categories");
       const data = response.data;
 
       const list = Array.isArray(data)
         ? data
-        : data.categories ??
-          data.data?.categories ??
-          data.data ??
+        : data?.categories ??
+          data?.data?.categories ??
+          data?.data ??
           [];
 
       setCategories(Array.isArray(list) ? list : []);
       setError("");
     } catch (err) {
-      setError(
-        err.response?.data?.error?.message ||
-          err.response?.data?.message ||
-          "Unable to load categories."
+      console.error(
+        "LOAD CATEGORIES ERROR:",
+        err.response?.data || err
       );
+
+      setCategories([]);
+
+      setError(
+        err.response?.data?.message ||
+          err.response?.data?.error?.message ||
+          "Unable to load categories. Please check your API."
+      );
+    } finally {
+      setLoadingCategories(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     loadCategories();
-  }, []);
+  }, [loadCategories]);
 
   const addCategory = async e => {
     e.preventDefault();
@@ -58,15 +71,19 @@ export default function AdminCategories() {
     setError("");
     setSuccess("");
 
-    if (!name.trim()) {
+    const trimmedName = name.trim();
+    const trimmedDescription = description.trim();
+
+    if (!trimmedName) {
       setError("Category name is required.");
       return;
     }
 
     const exists = categories.some(
       category =>
-        category.name?.trim().toLowerCase() ===
-        name.trim().toLowerCase()
+        String(category.name || "")
+          .trim()
+          .toLowerCase() === trimmedName.toLowerCase()
     );
 
     if (exists) {
@@ -77,10 +94,17 @@ export default function AdminCategories() {
     setLoading(true);
 
     try {
-      await api.post("/categories", {
-        name: name.trim(),
-        description: description.trim()
+      const response = await api.post("/categories", {
+        name: trimmedName,
+        description: trimmedDescription
       });
+
+      if (response.data?.success === false) {
+        throw new Error(
+          response.data.message ||
+            "Unable to add category."
+        );
+      }
 
       setName("");
       setDescription("");
@@ -88,9 +112,15 @@ export default function AdminCategories() {
 
       await loadCategories();
     } catch (err) {
+      console.error(
+        "ADD CATEGORY ERROR:",
+        err.response?.data || err
+      );
+
       setError(
-        err.response?.data?.error?.message ||
-          err.response?.data?.message ||
+        err.response?.data?.message ||
+          err.response?.data?.error?.message ||
+          err.message ||
           "Unable to add category."
       );
     } finally {
@@ -99,6 +129,11 @@ export default function AdminCategories() {
   };
 
   const deleteCategory = async id => {
+    if (!id) {
+      setError("Invalid category ID.");
+      return;
+    }
+
     const confirmed = window.confirm(
       "Are you sure you want to delete this category?"
     );
@@ -107,36 +142,40 @@ export default function AdminCategories() {
 
     setError("");
     setSuccess("");
-    setDeletingId(id);
+    setDeletingId(String(id));
 
     try {
       await api.delete(`/categories/${id}`);
 
       setSuccess("Category deleted successfully!");
+
       await loadCategories();
     } catch (err) {
+      console.error(
+        "DELETE CATEGORY ERROR:",
+        err.response?.data || err
+      );
+
       setError(
-        err.response?.data?.error?.message ||
-          err.response?.data?.message ||
-          "Unable to delete category."
+        err.response?.data?.message ||
+          err.response?.data?.error?.message ||
+          "Unable to delete category. It may be connected to existing products."
       );
     } finally {
       setDeletingId("");
     }
   };
 
-  const filteredCategories = categories.filter(
-    category =>
-      [category.name, category.description].some(
-        value =>
-          String(value || "")
-            .toLowerCase()
-            .includes(search.trim().toLowerCase())
-      )
+  const filteredCategories = categories.filter(category =>
+    [category.name, category.description].some(value =>
+      String(value || "")
+        .toLowerCase()
+        .includes(search.trim().toLowerCase())
+    )
   );
 
   const withDescription = categories.filter(
-    category => category.description?.trim()
+    category => String(category.description || "").trim()
   ).length;
 
   return (
@@ -183,7 +222,10 @@ export default function AdminCategories() {
       </div>
 
       {error && (
-        <div className="sp-category-alert error-message" role="alert">
+        <div
+          className="sp-category-alert error-message"
+          role="alert"
+        >
           <AlertCircle size={18} />
           <span>{error}</span>
         </div>
@@ -228,6 +270,7 @@ export default function AdminCategories() {
               onChange={e => setName(e.target.value)}
               required
               maxLength={100}
+              disabled={loading}
             />
           </div>
 
@@ -242,6 +285,7 @@ export default function AdminCategories() {
               value={description}
               onChange={e => setDescription(e.target.value)}
               rows={3}
+              disabled={loading}
             />
           </div>
 
@@ -252,7 +296,9 @@ export default function AdminCategories() {
           >
             <FolderPlus size={18} />
 
-            {loading ? "Saving Category..." : "Add Category"}
+            {loading
+              ? "Saving Category..."
+              : "Add Category"}
           </button>
         </form>
       </section>
@@ -265,9 +311,7 @@ export default function AdminCategories() {
 
           <div>
             <h2>Existing Categories</h2>
-            <p>
-              Manage your product categories.
-            </p>
+            <p>Manage your product categories.</p>
           </div>
 
           <span className="sp-category-total">
@@ -289,7 +333,11 @@ export default function AdminCategories() {
           </div>
         </div>
 
-        {filteredCategories.length === 0 ? (
+        {loadingCategories ? (
+          <div className="sp-category-empty">
+            <p>Loading categories...</p>
+          </div>
+        ) : filteredCategories.length === 0 ? (
           <div className="sp-category-empty">
             <div className="sp-category-empty-icon">
               <FolderOpen size={32} />
@@ -338,12 +386,16 @@ export default function AdminCategories() {
                   <button
                     type="button"
                     className="sp-category-delete"
-                    disabled={deletingId === category.id}
-                    onClick={() => deleteCategory(category.id)}
+                    disabled={
+                      deletingId === String(category.id)
+                    }
+                    onClick={() =>
+                      deleteCategory(category.id)
+                    }
                   >
                     <Trash2 size={15} />
 
-                    {deletingId === category.id
+                    {deletingId === String(category.id)
                       ? "Deleting..."
                       : "Delete"}
                   </button>
