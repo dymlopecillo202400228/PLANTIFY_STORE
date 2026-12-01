@@ -1,4 +1,3 @@
-
 import { createHash } from "node:crypto";
 import { supabase } from "../config/Supabase.js";
 

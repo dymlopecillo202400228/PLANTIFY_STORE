@@ -1,4 +1,3 @@
-
 import { randomUUID } from "node:crypto";
 import { supabase } from "../config/Supabase.js";
 import { requestMayaCheckout } from "../services/mayaService.js";

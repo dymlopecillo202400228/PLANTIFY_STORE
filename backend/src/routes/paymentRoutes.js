@@ -1,4 +1,3 @@
-
 import express from "express";
 import { authenticateUser } from "../middleware/authMiddleware.js";
 import { checkoutIdempotency } from "../middleware/checkoutIdempotency.js";
