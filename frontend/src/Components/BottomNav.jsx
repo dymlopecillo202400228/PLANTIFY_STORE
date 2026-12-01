@@ -1,6 +1,5 @@
 
 import { NavLink, useNavigate } from "react-router-dom";
-import { useState } from "react";
 import {
   House,
   Sprout,
@@ -10,17 +9,15 @@ import {
   LogOut
 } from "lucide-react";
 import { useAuth } from "../Context/AuthContext";
-import "../Style/Navbar.css";
+import "../Style/BottomNavbar.css";
 
 export default function BottomNav() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
-  const [showProfileMenu, setShowProfileMenu] = useState(false);
 
   const handleLogout = async () => {
     try {
       await logout();
-      setShowProfileMenu(false);
       navigate("/login", { replace: true });
     } catch (error) {
       console.error("Logout failed:", error);
@@ -56,7 +53,7 @@ export default function BottomNav() {
   ];
 
   return (
-    <nav className="pwa-bottom-nav">
+    <nav className="pwa-bottom-nav" aria-label="Mobile navigation">
       {navigation.map(({ path, icon: Icon, label }) => (
         <NavLink
           key={label}
@@ -65,30 +62,22 @@ export default function BottomNav() {
           className={({ isActive }) =>
             isActive ? "active" : ""
           }
-          onClick={() => {
-            if (label === "Profile") {
-              setShowProfileMenu((previous) => !previous);
-            } else {
-              setShowProfileMenu(false);
-            }
-          }}
         >
           <Icon size={22} />
           <span>{label}</span>
         </NavLink>
       ))}
 
-      {user && user.role !== "admin" && showProfileMenu && (
-        <div className="pwa-profile-menu">
-          <button
-            type="button"
-            className="pwa-profile-logout"
-            onClick={handleLogout}
-          >
-            <LogOut size={18} />
-            <span>Logout</span>
-          </button>
-        </div>
+      {user && (
+        <button
+          type="button"
+          className="pwa-bottom-logout"
+          onClick={handleLogout}
+          aria-label="Logout"
+        >
+          <LogOut size={22} />
+          <span>Logout</span>
+        </button>
       )}
     </nav>
   );

@@ -1,84 +1,505 @@
 
-.pwa-bottom-nav {
-  position: fixed;
-  bottom: 0;
-  left: 0;
-  right: 0;
+/* ================================
+   PLANTIFY NAVBAR
+================================ */
+
+.plantify-navbar {
+  --plantify-green: #286b46;
+  --plantify-dark: #194b32;
+  --plantify-light: #edf5ed;
+  --plantify-border: #e1eae0;
+  --plantify-text: #26382c;
+  --plantify-muted: #819084;
+
+  position: sticky;
+  top: 0;
   z-index: 1000;
+  width: 100%;
+  background: rgba(255, 255, 255, 0.97);
+  border-bottom: 1px solid var(--plantify-border);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+.plantify-navbar *,
+.plantify-navbar *::before,
+.plantify-navbar *::after {
+  box-sizing: border-box;
+}
+
+/* Main Container */
+
+.plantify-navbar-container {
+  max-width: 1440px;
+  min-height: 78px;
+  margin: 0 auto;
+  padding: 0 48px;
 
   display: flex;
   align-items: center;
-  justify-content: space-around;
-
-  padding: 10px 5px;
-  padding-bottom: calc(10px + env(safe-area-inset-bottom));
-
-  background: #ffffff;
-  border-top: 1px solid #dce7d9;
-  box-shadow: 0 -4px 15px rgba(0, 0, 0, 0.06);
+  justify-content: space-between;
+  gap: 35px;
 }
 
-.pwa-bottom-nav a {
+/* Logo */
+
+.plantify-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+
+  color: var(--plantify-green);
+  text-decoration: none;
+  font-size: 27px;
+  font-weight: 800;
+  letter-spacing: -1px;
+  white-space: nowrap;
+
+  transition: color 0.2s ease;
+}
+
+.plantify-logo:hover {
+  color: var(--plantify-dark);
+}
+
+.plantify-logo svg {
+  color: var(--plantify-green);
+  transition: transform 0.25s ease;
+}
+
+.plantify-logo:hover svg {
+  transform: rotate(-8deg);
+}
+
+/* Navigation Menu */
+
+.plantify-nav-menu {
   display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
   flex: 1;
-  flex-direction: column;
+}
+
+/* Navigation Links */
+
+.plantify-nav-link {
+  position: relative;
+
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: 8px;
 
-  color: #718575;
-  text-decoration: none;
-  font-size: 10px;
-  font-weight: 600;
-  padding: 5px 2px;
-}
+  min-height: 43px;
+  padding: 0 17px;
 
-.pwa-bottom-nav a.active {
-  color: #216943;
-}
-
-.pwa-profile-menu {
-  position: absolute;
-  right: 12px;
-  bottom: calc(100% + 10px);
-  z-index: 1001;
-
-  min-width: 150px;
-  padding: 8px;
-
-  background: #ffffff;
-  border: 1px solid #dce7d9;
   border-radius: 12px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+
+  color: #647469;
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+
+  transition:
+    background 0.2s ease,
+    color 0.2s ease,
+    transform 0.2s ease;
 }
 
-.pwa-profile-logout {
+.plantify-nav-link svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.plantify-nav-link:hover {
+  background: var(--plantify-light);
+  color: var(--plantify-green);
+}
+
+.plantify-nav-link.active {
+  background: var(--plantify-light);
+  color: var(--plantify-green);
+  font-weight: 700;
+}
+
+.plantify-nav-link.active::before {
+  content: "";
+  position: absolute;
+  bottom: -2px;
+  left: 50%;
+  width: 18px;
+  height: 3px;
+  border-radius: 20px;
+  background: var(--plantify-green);
+  transform: translateX(-50%);
+}
+
+/* Profile Link */
+
+.plantify-profile-link {
   display: flex;
   align-items: center;
   gap: 10px;
 
+  margin-left: 12px;
+  padding: 6px 12px 6px 7px;
+
+  border: 1px solid var(--plantify-border);
+  border-radius: 14px;
+
+  background: #ffffff;
+  color: var(--plantify-text);
+  text-decoration: none;
+
+  transition:
+    border-color 0.2s ease,
+    background 0.2s ease;
+}
+
+.plantify-profile-link:hover {
+  border-color: #b7d2bd;
+  background: #f8fbf7;
+}
+
+/* Avatar */
+
+.plantify-nav-avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 38px;
+  height: 38px;
+  overflow: hidden;
+  flex-shrink: 0;
+
+  border-radius: 12px;
+  background: var(--plantify-light);
+  color: var(--plantify-green);
+}
+
+.plantify-nav-avatar svg {
+  width: 20px;
+  height: 20px;
+}
+
+.plantify-nav-avatar img {
   width: 100%;
-  padding: 12px;
+  height: 100%;
+  object-fit: cover;
+}
 
-  border: none;
-  border-radius: 8px;
+/* User Information */
 
-  background: transparent;
-  color: #b42318;
+.plantify-user-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
 
-  font-family: inherit;
-  font-size: 14px;
+.plantify-user-name {
+  max-width: 125px;
+  overflow: hidden;
+
+  color: var(--plantify-text);
+  font-size: 12px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.plantify-user-role {
+  color: var(--plantify-muted);
+  font-size: 10px;
   font-weight: 600;
+}
+
+/* Register Button */
+
+.plantify-register-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+
+  min-height: 44px;
+  padding: 0 21px;
+
+  border: 1px solid var(--plantify-green);
+  border-radius: 12px;
+
+  background: var(--plantify-green);
+  color: #ffffff;
+  text-decoration: none;
+
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+
+  box-shadow: 0 4px 10px rgba(40, 107, 70, 0.12);
+
+  transition:
+    background 0.2s ease,
+    transform 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.plantify-register-button:hover {
+  background: var(--plantify-dark);
+  border-color: var(--plantify-dark);
+  color: #ffffff;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 14px rgba(40, 107, 70, 0.18);
+}
+
+.plantify-register-button svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* Logout Button */
+
+.plantify-logout-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+
+  min-height: 43px;
+  padding: 0 15px;
+
+  border: 1px solid #f0dddd;
+  border-radius: 12px;
+
+  background: #fff8f7;
+  color: #b84b45;
+
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
 
   cursor: pointer;
+
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease;
 }
 
-.pwa-profile-logout:hover {
-  background: #fff1f0;
+.plantify-logout-button:hover {
+  background: #b84b45;
+  border-color: #b84b45;
+  color: #ffffff;
 }
 
-@media (min-width: 769px) {
-  .pwa-bottom-nav {
-    display: none;
+.plantify-logout-button svg {
+  width: 17px;
+  height: 17px;
+}
+
+/* Mobile Hamburger */
+
+.plantify-mobile-toggle {
+  display: none;
+  align-items: center;
+  justify-content: center;
+
+  width: 45px;
+  height: 45px;
+
+  border: 1px solid var(--plantify-border);
+  border-radius: 13px;
+
+  background: #ffffff;
+  color: var(--plantify-green);
+
+  cursor: pointer;
+
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.plantify-mobile-toggle:hover {
+  background: var(--plantify-light);
+  border-color: #b7d2bd;
+}
+
+.plantify-mobile-toggle svg {
+  width: 23px;
+  height: 23px;
+}
+
+/* ================================
+   TABLET
+================================ */
+
+@media (max-width: 1100px) {
+  .plantify-navbar-container {
+    padding: 0 25px;
+    gap: 20px;
+  }
+
+  .plantify-nav-menu {
+    gap: 3px;
+  }
+
+  .plantify-nav-link {
+    padding: 0 12px;
+    font-size: 13px;
+  }
+
+  .plantify-profile-link {
+    margin-left: 5px;
+    padding-right: 8px;
+  }
+
+  .plantify-user-name {
+    max-width: 90px;
+  }
+
+  .plantify-logout-button {
+    padding: 0 11px;
   }
 }
+
+/* ================================
+   MOBILE
+================================ */
+
+@media (max-width: 850px) {
+  .plantify-navbar-container {
+    min-height: 70px;
+    padding: 0 20px;
+    gap: 15px;
+  }
+
+  .plantify-logo {
+    font-size: 24px;
+  }
+
+  .plantify-logo svg {
+    width: 25px;
+    height: 25px;
+  }
+
+  .plantify-mobile-toggle {
+    display: inline-flex;
+    flex-shrink: 0;
+  }
+
+  .plantify-nav-menu {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+
+    display: none;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+
+    padding: 16px 20px 20px;
+
+    background: #ffffff;
+    border-bottom: 1px solid var(--plantify-border);
+    box-shadow: 0 12px 25px rgba(22, 75, 53, 0.08);
+  }
+
+  .plantify-nav-menu.open {
+    display: flex;
+  }
+
+  .plantify-nav-link {
+    justify-content: flex-start;
+    width: 100%;
+    min-height: 48px;
+    padding: 0 15px;
+    border-radius: 12px;
+    font-size: 14px;
+  }
+
+  .plantify-nav-link.active::before {
+    display: none;
+  }
+
+  .plantify-profile-link {
+    width: 100%;
+    margin: 8px 0 0;
+    padding: 10px;
+    border-radius: 13px;
+  }
+
+  .plantify-nav-avatar {
+    width: 42px;
+    height: 42px;
+  }
+
+  .plantify-user-name {
+    max-width: 100%;
+    font-size: 13px;
+  }
+
+  .plantify-user-role {
+    font-size: 11px;
+  }
+
+  .plantify-logout-button {
+    width: 100%;
+    min-height: 47px;
+    justify-content: flex-start;
+    padding: 0 15px;
+    margin-top: 5px;
+  }
+
+  .plantify-register-button {
+    width: 100%;
+    min-height: 48px;
+    margin-top: 5px;
+  }
+}
+
+/* ================================
+   SMALL MOBILE
+================================ */
+
+
+/* ================================
+   RESPONSIVE BOTTOM NAVIGATION
+================================ */
+
+/* Desktop website: hide bottom navigation */
+@media (min-width: 851px) {
+  .pwa-bottom-navbar,
+  .pwa-bottom-nav,
+  .pwa-bottom-navigation,
+  .plantify-bottom-navbar,
+  .plantify-bottom-nav,
+  .bottom-navbar,
+  .bottom-nav,
+  .mobile-bottom-nav {
+    display: none !important;
+  }
+}
+
+/* Mobile preview: show bottom navigation */
+@media (max-width: 850px) {
+  .pwa-bottom-navbar,
+  .pwa-bottom-nav,
+  .pwa-bottom-navigation,
+  .plantify-bottom-navbar,
+  .plantify-bottom-nav,
+  .bottom-navbar,
+  .bottom-nav,
+  .mobile-bottom-nav {
+    display: flex !important;
+  }
+}
+
+
+
+

@@ -1,7 +1,14 @@
+
 import express from "express";
-import { createCheckout } from "../controllers/paymentController.js";
-import { handleMayaWebhook } from "../controllers/webhookController.js";
-import { authenticateUser } from "../middleware/authMiddleware.js";
+import {
+  createCheckout
+} from "../controllers/paymentController.js";
+import {
+  handleMayaWebhook
+} from "../controllers/webhookController.js";
+import {
+  authenticateUser
+} from "../middleware/authMiddleware.js";
 import {
   checkoutIdempotency,
   getCheckoutAttempt

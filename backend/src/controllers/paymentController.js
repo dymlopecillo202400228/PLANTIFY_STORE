@@ -1,14 +1,16 @@
+
 import { randomUUID } from "node:crypto";
 import { supabase } from "../config/Supabase.js";
 import { requestMayaCheckout } from "../services/mayaService.js";
 
 export const createCheckout = async (req, res) => {
   let orderId = null;
-  let checkoutId = null;
+  let paymentId = null;
+  let idempotencyKey = null;
 
   try {
     const userId = req.user?.id;
-    const idempotencyKey = req.get("Idempotency-Key");
+    idempotencyKey = req.get("Idempotency-Key");
 
     if (!userId) {
       return res.status(401).json({
@@ -138,7 +140,7 @@ export const createCheckout = async (req, res) => {
 
       if (
         !Number.isSafeInteger(priceCents) ||
-        priceCents < 0
+        priceCents <= 0
       ) {
         throw new Error(
           `Invalid price for ${product.name}.`
@@ -175,6 +177,7 @@ export const createCheckout = async (req, res) => {
     const total = totalCents / 100;
 
     orderId = randomUUID();
+    paymentId = randomUUID();
 
     const { data: savedOrder, error: orderError } =
       await supabase
@@ -193,19 +196,12 @@ export const createCheckout = async (req, res) => {
           total_amount: total,
           status: "pending_payment",
           payment_status: "pending",
-          shipping_details: customer,
-          created_at: new Date().toISOString()
+          shipping_details: customer
         })
         .select()
         .single();
 
-    if (orderError) {
-      console.error("SAVE ORDER ERROR:", orderError);
-      throw orderError;
-    }
-
-    console.log("ORDER SAVED:", orderId);
-    console.log("TOTAL:", total);
+    if (orderError) throw orderError;
 
     const orderItems = checkoutItems.map(item => ({
       order_id: orderId,
@@ -220,45 +216,27 @@ export const createCheckout = async (req, res) => {
       .from("order_items")
       .insert(orderItems);
 
-    if (itemsError) {
-      console.error("SAVE ORDER ITEMS ERROR:", itemsError);
+    if (itemsError) throw itemsError;
 
-      const { error: cleanupError } = await supabase
-        .from("orders")
-        .delete()
-        .eq("id", orderId)
-        .eq("user_id", userId)
-        .eq("status", "pending_payment");
-
-      if (cleanupError) {
-        console.error("ORDER CLEANUP ERROR:", cleanupError);
-      }
-
-      throw itemsError;
-    }
-
-    console.log("ORDER ITEMS SAVED:", orderItems.length);
-
-    const { data: attempt, error: attemptError } =
+    /*
+      Save the payment before requesting Maya.
+      This prevents a webhook from arriving before
+      the payment record exists.
+    */
+    const { error: paymentInsertError } =
       await supabase
-        .from("checkout_attempts")
-        .update({
-          status: "pending",
-          response: {
-            order_id: orderId,
-            total,
-            payment_status: "pending"
-          }
-        })
-        .eq("user_id", userId)
-        .eq("key", idempotencyKey)
-        .eq("status", "pending")
-        .select("key")
-        .single();
+        .from("payments")
+        .insert({
+          id: paymentId,
+          order_id: orderId,
+          provider: "maya",
+          amount: total,
+          currency: "PHP",
+          status: "pending"
+        });
 
-    if (attemptError || !attempt) {
-      throw attemptError ||
-        new Error("Checkout attempt not found.");
+    if (paymentInsertError) {
+      throw paymentInsertError;
     }
 
     const result = await requestMayaCheckout(
@@ -268,120 +246,93 @@ export const createCheckout = async (req, res) => {
       checkoutItems
     );
 
-    checkoutId = result?.checkoutId;
+    const checkoutId = result?.checkoutId;
+    const checkoutUrl = result?.checkoutUrl;
 
     if (
       !checkoutId ||
-      typeof result?.checkoutUrl !== "string" ||
-      !result.checkoutUrl.startsWith("https://")
+      typeof checkoutUrl !== "string" ||
+      !checkoutUrl.startsWith("https://")
     ) {
       throw new Error(
         "Maya did not return a valid checkout session."
       );
     }
 
-    console.log("MAYA CHECKOUT CREATED");
-    console.log("ORDER ID:", orderId);
-    console.log("CHECKOUT ID:", checkoutId);
-
-    const { error: referenceError } = await supabase
-      .from("checkout_attempts")
-      .update({
-        response: {
-          order_id: orderId,
-          checkout_id: checkoutId,
-          checkoutUrl: result.checkoutUrl,
-          total,
-          payment_status: "pending"
-        }
-      })
-      .eq("user_id", userId)
-      .eq("key", idempotencyKey);
-
-    if (referenceError) {
-      console.error(
-        "CHECKOUT REFERENCE ERROR:",
-        referenceError
-      );
-
-      throw referenceError;
-    }
-
-    const { data: savedPayment, error: paymentError } =
+    /*
+      Attach Maya's checkout reference to the
+      existing payment record.
+    */
+    const { error: paymentUpdateError } =
       await supabase
         .from("payments")
-        .insert({
-          id: randomUUID(),
-          order_id: orderId,
-          provider: "maya",
-          provider_checkout_id: checkoutId,
-          amount: total,
-          currency: "PHP",
-          status: "pending"
+        .update({
+          provider_checkout_id: checkoutId
         })
-        .select()
-        .single();
+        .eq("id", paymentId)
+        .eq("order_id", orderId)
+        .eq("status", "pending");
 
-    if (paymentError) {
-      console.error("SAVE PAYMENT ERROR:", {
-        code: paymentError.code,
-        message: paymentError.message,
-        details: paymentError.details,
-        hint: paymentError.hint,
-        orderId,
-        checkoutId
-      });
-
-      throw paymentError;
+    if (paymentUpdateError) {
+      throw paymentUpdateError;
     }
 
-    if (!savedPayment?.id) {
-      throw new Error("Payment record was not saved.");
+    const { error: attemptUpdateError } =
+      await supabase
+        .from("checkout_attempts")
+        .update({
+          status: "pending",
+          response: {
+            order_id: orderId,
+            payment_id: paymentId,
+            checkout_id: checkoutId,
+            checkoutUrl,
+            total,
+            payment_status: "pending"
+          }
+        })
+        .eq("user_id", userId)
+        .eq("key", idempotencyKey);
+
+    if (attemptUpdateError) {
+      throw attemptUpdateError;
     }
 
-    console.log("PAYMENT RECORD SAVED");
-    console.log("PAYMENT ID:", savedPayment.id);
-    console.log("PAYMENT STATUS:", savedPayment.status);
-
-    const responseData = {
+    return res.status(200).json({
       success: true,
-      message: "Checkout created successfully.",
+      message: "Checkout created. Payment is pending verification.",
       cart_cleared: false,
       order_id: orderId,
-      payment_id: savedPayment.id,
+      payment_id: paymentId,
       checkout_id: checkoutId,
-      checkoutUrl: result.checkoutUrl,
-      checkout_url: result.checkoutUrl,
+      checkoutUrl,
+      checkout_url: checkoutUrl,
       payment_status: "pending",
       total,
       items: checkoutItems,
       order: {
         id: savedOrder.id,
-        status: savedOrder.status,
-        payment_status: savedOrder.payment_status,
-        total_amount: savedOrder.total_amount
+        status: "pending_payment",
+        payment_status: "pending",
+        total_amount: total
       }
-    };
-
-    return res.status(200).json(responseData);
-
-  } catch (error) {
-    console.error("==============================");
-
-    console.error("CHECKOUT ERROR:", {
-      code: error.code,
-      message: error.message,
-      details: error.details,
-      hint: error.hint,
-      orderId,
-      checkoutId
     });
-
-    console.error("==============================");
+  } catch (error) {
+    console.error("CHECKOUT ERROR:", {
+      message: error.message,
+      code: error.code,
+      details: error.details,
+      orderId,
+      paymentId
+    });
 
     return res.status(503).json({
       success: false,
-      message: "Checkout requires verification before retrying."
+      message:
+        "Checkout could not be completed. Please check your payment status before retrying.",
+      order_id: orderId,
+      payment_id: paymentId,
+      payment_status: "pending"
     });
   }
 };

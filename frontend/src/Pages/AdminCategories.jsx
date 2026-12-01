@@ -7,8 +7,11 @@ import {
   ArrowLeft,
   Leaf,
   Search,
-  FolderOpen
+  FolderOpen,
+  CheckCircle2,
+  AlertCircle
 } from "lucide-react";
+
 import api from "../ApiClient/api";
 import "../Style/AdminDashboard.css";
 
@@ -18,6 +21,7 @@ export default function AdminCategories() {
   const [description, setDescription] = useState("");
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(false);
+  const [deletingId, setDeletingId] = useState("");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
@@ -38,8 +42,8 @@ export default function AdminCategories() {
     } catch (err) {
       setError(
         err.response?.data?.error?.message ||
-        err.response?.data?.message ||
-        "Unable to load categories."
+          err.response?.data?.message ||
+          "Unable to load categories."
       );
     }
   };
@@ -48,7 +52,7 @@ export default function AdminCategories() {
     loadCategories();
   }, []);
 
-  const addCategory = async (e) => {
+  const addCategory = async e => {
     e.preventDefault();
 
     setError("");
@@ -80,22 +84,21 @@ export default function AdminCategories() {
 
       setName("");
       setDescription("");
-
       setSuccess("Category added successfully!");
 
       await loadCategories();
     } catch (err) {
       setError(
         err.response?.data?.error?.message ||
-        err.response?.data?.message ||
-        "Unable to add category."
+          err.response?.data?.message ||
+          "Unable to add category."
       );
     } finally {
       setLoading(false);
     }
   };
 
-  const deleteCategory = async (id) => {
+  const deleteCategory = async id => {
     const confirmed = window.confirm(
       "Are you sure you want to delete this category?"
     );
@@ -104,43 +107,45 @@ export default function AdminCategories() {
 
     setError("");
     setSuccess("");
+    setDeletingId(id);
 
     try {
       await api.delete(`/categories/${id}`);
 
       setSuccess("Category deleted successfully!");
-
       await loadCategories();
     } catch (err) {
       setError(
         err.response?.data?.error?.message ||
-        err.response?.data?.message ||
-        "Unable to delete category."
+          err.response?.data?.message ||
+          "Unable to delete category."
       );
+    } finally {
+      setDeletingId("");
     }
   };
 
   const filteredCategories = categories.filter(
     category =>
-      [
-        category.name,
-        category.description
-      ].some(value =>
-        String(value || "")
-          .toLowerCase()
-          .includes(search.toLowerCase())
+      [category.name, category.description].some(
+        value =>
+          String(value || "")
+            .toLowerCase()
+            .includes(search.trim().toLowerCase())
       )
   );
 
+  const withDescription = categories.filter(
+    category => category.description?.trim()
+  ).length;
+
   return (
-    <div className="category-page">
-
-      <div className="category-heading">
-
+    <div className="sp-category-page">
+      <div className="sp-page-heading sp-category-heading">
         <div>
-          <p className="category-eyebrow">
+          <span className="sp-category-eyebrow">
             PLANTIFY MANAGEMENT
-          </p>
+          </span>
 
           <h1>Manage Categories</h1>
 
@@ -149,198 +154,205 @@ export default function AdminCategories() {
           </p>
         </div>
 
-        <Link to="/admin" className="primary-button">
-          <ArrowLeft size={18} />
-          Back to Dashboard
+        <Link to="/admin" className="sp-category-back">
+          <ArrowLeft size={17} />
+          <span>Dashboard</span>
         </Link>
-
       </div>
 
-      <div className="sp-stats">
-
-        <div className="sp-stat blue">
+      <div className="sp-category-stats">
+        <div className="sp-stat green">
           <span>Total Categories</span>
-
           <strong>{categories.length}</strong>
-
           <Layers size={26} />
         </div>
 
-        <div className="sp-stat green">
+        <div className="sp-stat blue">
           <span>With Description</span>
-
-          <strong>
-            {
-              categories.filter(
-                category => category.description?.trim()
-              ).length
-            }
-          </strong>
-
+          <strong>{withDescription}</strong>
           <FolderOpen size={26} />
         </div>
 
         <div className="sp-stat orange">
           <span>Without Description</span>
-
           <strong>
-            {
-              categories.filter(
-                category => !category.description?.trim()
-              ).length
-            }
+            {categories.length - withDescription}
           </strong>
-
           <Leaf size={26} />
         </div>
-
       </div>
 
       {error && (
-        <div className="category-error" role="alert">
-          {error}
+        <div className="sp-category-alert error-message" role="alert">
+          <AlertCircle size={18} />
+          <span>{error}</span>
         </div>
       )}
 
       {success && (
-        <div className="category-success" role="status">
-          {success}
+        <div
+          className="sp-category-alert sp-order-success"
+          role="status"
+        >
+          <CheckCircle2 size={18} />
+          <span>{success}</span>
         </div>
       )}
 
-      <div className="category-card">
+      <section className="sp-category-form-panel">
+        <div className="sp-category-section-heading">
+          <div className="sp-category-heading-icon">
+            <FolderPlus size={22} />
+          </div>
 
-        <h2>
-          <FolderPlus size={24} />
-          Add New Category
-        </h2>
+          <div>
+            <h2>Add New Category</h2>
+            <p>Create a category for your products.</p>
+          </div>
+        </div>
 
         <form
+          className="sp-category-form"
           onSubmit={addCategory}
-          className="category-form"
         >
+          <div className="sp-category-field">
+            <label htmlFor="category-name">
+              Category Name <span>*</span>
+            </label>
 
-          <label htmlFor="category-name">
-            Category Name *
-          </label>
+            <input
+              id="category-name"
+              type="text"
+              placeholder="e.g. Indoor Plants"
+              value={name}
+              onChange={e => setName(e.target.value)}
+              required
+              maxLength={100}
+            />
+          </div>
 
-          <input
-            id="category-name"
-            type="text"
-            placeholder="e.g. Indoor Plants"
-            value={name}
-            onChange={e => setName(e.target.value)}
-            required
-            maxLength={100}
-          />
+          <div className="sp-category-field">
+            <label htmlFor="category-description">
+              Description
+            </label>
 
-          <label htmlFor="category-description">
-            Description
-          </label>
-
-          <textarea
-            id="category-description"
-            placeholder="Enter category description"
-            value={description}
-            onChange={e =>
-              setDescription(e.target.value)
-            }
-            rows={4}
-          />
+            <textarea
+              id="category-description"
+              placeholder="Describe this category..."
+              value={description}
+              onChange={e => setDescription(e.target.value)}
+              rows={3}
+            />
+          </div>
 
           <button
             type="submit"
+            className="sp-category-submit"
             disabled={loading}
           >
             <FolderPlus size={18} />
 
-            {loading
-              ? "Saving..."
-              : "Add Category"}
+            {loading ? "Saving Category..." : "Add Category"}
           </button>
-
         </form>
+      </section>
 
-      </div>
+      <section className="sp-category-existing">
+        <div className="sp-category-section-heading sp-category-existing-heading">
+          <div className="sp-category-heading-icon">
+            <Layers size={22} />
+          </div>
 
-      <div className="category-card">
+          <div>
+            <h2>Existing Categories</h2>
+            <p>
+              Manage your product categories.
+            </p>
+          </div>
 
-        <h2>
-          <Layers size={23} />
-          Existing Categories ({categories.length})
-        </h2>
+          <span className="sp-category-total">
+            {categories.length} categories
+          </span>
+        </div>
 
-        <div className="admin-product-search">
+        <div className="sp-category-toolbar">
+          <div className="sp-category-search">
+            <Search size={19} />
 
-          <Search size={20} />
-
-          <input
-            type="search"
-            aria-label="Search categories"
-            placeholder="Search categories..."
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-          />
-
+            <input
+              type="search"
+              aria-label="Search categories"
+              placeholder="Search categories..."
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+            />
+          </div>
         </div>
 
         {filteredCategories.length === 0 ? (
-          <div className="admin-empty-state">
-
-            <FolderOpen size={45} />
+          <div className="sp-category-empty">
+            <div className="sp-category-empty-icon">
+              <FolderOpen size={32} />
+            </div>
 
             <h3>No categories found</h3>
 
             <p>
               {search
-                ? "Try another search."
+                ? "Try searching with another keyword."
                 : "Add your first category to get started."}
             </p>
-
           </div>
         ) : (
-          <div className="category-list">
-
+          <div className="sp-category-grid">
             {filteredCategories.map(category => (
-              <div
-                className="category-item"
+              <article
+                className="sp-category-item"
                 key={category.id}
               >
+                <div className="sp-category-item-top">
+                  <div className="sp-category-item-icon">
+                    <Leaf size={23} />
+                  </div>
 
-                <div className="category-item-icon">
-                  <Leaf size={24} />
+                  <span className="sp-category-badge">
+                    Category
+                  </span>
                 </div>
 
-                <div className="category-item-info">
-
+                <div className="sp-category-item-info">
                   <h3>{category.name}</h3>
 
                   <p>
                     {category.description ||
-                      "No description"}
+                      "No description provided for this category."}
                   </p>
-
                 </div>
 
-                <button
-                  type="button"
-                  className="category-delete"
-                  onClick={() =>
-                    deleteCategory(category.id)
-                  }
-                >
-                  <Trash2 size={16} />
-                  Delete
-                </button>
+                <div className="sp-category-item-footer">
+                  <span className="sp-category-item-label">
+                    <Leaf size={14} />
+                    Plantify Collection
+                  </span>
 
-              </div>
+                  <button
+                    type="button"
+                    className="sp-category-delete"
+                    disabled={deletingId === category.id}
+                    onClick={() => deleteCategory(category.id)}
+                  >
+                    <Trash2 size={15} />
+
+                    {deletingId === category.id
+                      ? "Deleting..."
+                      : "Delete"}
+                  </button>
+                </div>
+              </article>
             ))}
-
           </div>
         )}
-
-      </div>
-
+      </section>
     </div>
   );
 }

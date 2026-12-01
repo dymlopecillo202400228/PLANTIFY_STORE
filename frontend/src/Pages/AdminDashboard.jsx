@@ -211,7 +211,7 @@ function Overview() {
                   <td>
                     <span
                       className={`sp-payment-status ${
-                        order.payment_status || "pending"
+                        String(order.payment_status || "pending").toLowerCase()
                       }`}
                     >
                       {order.payment_status || "pending"}
@@ -299,6 +299,13 @@ function Records({ kind }) {
       return "cancelled";
     }
 
+    if (
+      paymentStatus === "failed" ||
+      paymentStatus === "expired"
+    ) {
+      return paymentStatus;
+    }
+
     return "pending";
   };
 
@@ -306,6 +313,13 @@ function Records({ kind }) {
     order,
     nextStatus
   ) => {
+    if (nextStatus === "paid") {
+      setError(
+        "Payment must be confirmed by the verified Maya webhook."
+      );
+      return;
+    }
+
     if (nextStatus === "cancelled") {
       const confirmed = window.confirm(
         "Are you sure you want to cancel this order?"
@@ -501,7 +515,6 @@ function Records({ kind }) {
                             aria-label={`Manage order ${row.id} status`}
                           >
                             <option value="pending">Pending</option>
-                            <option value="paid">Paid</option>
                             <option value="cancelled">
                               Cancelled
                             </option>
@@ -565,6 +578,7 @@ function ProductPage({ add }) {
       <div className="sp-page-heading">
         <h1>{add ? "Add New Product" : "Manage Products"}</h1>
       </div>
+
       <AdminProducts />
     </div>
   );
@@ -659,16 +673,16 @@ export default function AdminDashboard() {
         <button
           type="button"
           className="sp-sidebar-overlay"
-          aria-label="Close sidebar"
+          aria-label="Close admin sidebar"
           onClick={closeSidebar}
         />
       )}
 
       <aside
+        id="plantify-admin-sidebar"
         className={`sp-sidebar ${
           mobileOpen ? "sp-sidebar-open" : ""
         }`}
-        aria-hidden={!mobileOpen}
       >
         <div className="sp-brand">
           <Leaf size={30} />
@@ -727,6 +741,7 @@ export default function AdminDashboard() {
                 ? "Close admin menu"
                 : "Open admin menu"
             }
+            aria-controls="plantify-admin-sidebar"
             aria-expanded={mobileOpen}
             onClick={toggleSidebar}
           >
