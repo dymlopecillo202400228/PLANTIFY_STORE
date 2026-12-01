@@ -2,10 +2,13 @@
 import { randomUUID } from "node:crypto";
 import { supabase } from "../config/Supabase.js";
 import { requestMayaCheckout } from "../services/mayaService.js";
+import { reconcilePendingOrder } from "../services/paymentReconciliation.js";
 
 export const createCheckout = async (req, res) => {
   let orderId = null;
   let paymentId = null;
+  let checkoutId = null;
+  let checkoutUrl = null;
   let idempotencyKey = null;
 
   try {
@@ -218,11 +221,6 @@ export const createCheckout = async (req, res) => {
 
     if (itemsError) throw itemsError;
 
-    /*
-      Save the payment before requesting Maya.
-      This prevents a webhook from arriving before
-      the payment record exists.
-    */
     const { error: paymentInsertError } =
       await supabase
         .from("payments")
@@ -246,8 +244,8 @@ export const createCheckout = async (req, res) => {
       checkoutItems
     );
 
-    const checkoutId = result?.checkoutId;
-    const checkoutUrl = result?.checkoutUrl;
+    checkoutId = result?.checkoutId;
+    checkoutUrl = result?.checkoutUrl;
 
     if (
       !checkoutId ||
@@ -259,10 +257,6 @@ export const createCheckout = async (req, res) => {
       );
     }
 
-    /*
-      Attach Maya's checkout reference to the
-      existing payment record.
-    */
     const { error: paymentUpdateError } =
       await supabase
         .from("payments")
@@ -277,30 +271,10 @@ export const createCheckout = async (req, res) => {
       throw paymentUpdateError;
     }
 
-    const { error: attemptUpdateError } =
-      await supabase
-        .from("checkout_attempts")
-        .update({
-          status: "pending",
-          response: {
-            order_id: orderId,
-            payment_id: paymentId,
-            checkout_id: checkoutId,
-            checkoutUrl,
-            total,
-            payment_status: "pending"
-          }
-        })
-        .eq("user_id", userId)
-        .eq("key", idempotencyKey);
-
-    if (attemptUpdateError) {
-      throw attemptUpdateError;
-    }
-
-    return res.status(200).json({
+    const successResponse = {
       success: true,
-      message: "Checkout created. Payment is pending verification.",
+      message:
+        "Checkout created. Payment is pending verification.",
       cart_cleared: false,
       order_id: orderId,
       payment_id: paymentId,
@@ -316,23 +290,214 @@ export const createCheckout = async (req, res) => {
         payment_status: "pending",
         total_amount: total
       }
-    });
+    };
+
+    const { error: attemptUpdateError } =
+      await supabase
+        .from("checkout_attempts")
+        .update({
+          status: "pending",
+          response: successResponse,
+          status_code: 200
+        })
+        .eq("user_id", userId)
+        .eq("key", idempotencyKey);
+
+    if (attemptUpdateError) {
+      throw attemptUpdateError;
+    }
+
+    return res.status(200).json(successResponse);
   } catch (error) {
     console.error("CHECKOUT ERROR:", {
       message: error.message,
       code: error.code,
       details: error.details,
       orderId,
-      paymentId
+      paymentId,
+      checkoutId
     });
+
+    const errorResponse = {
+      success: false,
+      code: "CHECKOUT_REQUIRES_RECONCILIATION",
+      message:
+        "Checkout could not be completed. Please verify the previous payment before retrying.",
+      order_id: orderId,
+      payment_id: paymentId,
+      checkout_id: checkoutId,
+      checkout_url: checkoutUrl,
+      payment_status: "pending"
+    };
+
+    if (req.user?.id && idempotencyKey) {
+      try {
+        const { error: attemptError } =
+          await supabase
+            .from("checkout_attempts")
+            .update({
+              status: "pending",
+              response: errorResponse,
+              status_code: 503
+            })
+            .eq("user_id", req.user.id)
+            .eq("key", idempotencyKey);
+
+        if (attemptError) {
+          console.error(
+            "CHECKOUT ATTEMPT UPDATE ERROR:",
+            attemptError.message
+          );
+        }
+      } catch (attemptUpdateError) {
+        console.error(
+          "CHECKOUT ATTEMPT UPDATE ERROR:",
+          attemptUpdateError.message
+        );
+      }
+    }
+
+    return res.status(503).json(errorResponse);
+  }
+};
+
+export async function getCheckoutAttempt(req, res) {
+  try {
+    const userId = req.user?.id;
+    const key = req.params.key;
+
+    if (!userId) {
+      return res.status(401).json({
+        success: false,
+        message: "Please log in."
+      });
+    }
+
+    const { data, error } = await supabase
+      .from("checkout_attempts")
+      .select("status, response, status_code")
+      .eq("user_id", userId)
+      .eq("key", key)
+      .maybeSingle();
+
+    if (error) throw error;
+
+    if (!data) {
+      return res.status(404).json({
+        success: false,
+        message: "Checkout attempt not found."
+      });
+    }
+
+    const orderId =
+      data.response?.order_id ||
+      data.response?.order?.id;
+
+    if (!orderId) {
+      return res.status(200).json({
+        success: true,
+        data: {
+          ...data,
+          status: data.status || "pending"
+        }
+      });
+    }
+
+    let { data: order, error: orderError } =
+      await supabase
+        .from("orders")
+        .select(
+          "id, user_id, total_amount, status, payment_status"
+        )
+        .eq("id", orderId)
+        .eq("user_id", userId)
+        .maybeSingle();
+
+    if (orderError) throw orderError;
+
+    if (!order) {
+      return res.status(404).json({
+        success: false,
+        message: "Checkout order was not found."
+      });
+    }
+
+    await reconcilePendingOrder(order);
+
+    const refreshed = await supabase
+      .from("orders")
+      .select("id, status, payment_status")
+      .eq("id", orderId)
+      .eq("user_id", userId)
+      .maybeSingle();
+
+    if (refreshed.error) {
+      throw refreshed.error;
+    }
+
+    order = refreshed.data;
+
+    const { data: payment, error: paymentError } =
+      await supabase
+        .from("payments")
+        .select("status, provider_checkout_id")
+        .eq("order_id", orderId)
+        .eq("provider", "maya")
+        .maybeSingle();
+
+    if (paymentError) throw paymentError;
+
+    let verifiedStatus = "pending";
+
+    if (
+      order &&
+      payment &&
+      order.payment_status === payment.status
+    ) {
+      if (order.payment_status === "paid") {
+        verifiedStatus = "completed";
+      } else if (
+        ["failed", "cancelled", "expired"].includes(
+          order.payment_status
+        )
+      ) {
+        verifiedStatus = order.payment_status;
+      }
+    }
+
+    res.set("Cache-Control", "private, no-store");
+
+    if (
+      ["completed", "failed", "cancelled", "expired"].includes(
+        verifiedStatus
+      )
+    ) {
+      await supabase
+        .from("checkout_attempts")
+        .update({
+          status: verifiedStatus
+        })
+        .eq("user_id", userId)
+        .eq("key", key);
+    }
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        ...data,
+        status: verifiedStatus,
+        order
+      }
+    });
+  } catch (error) {
+    console.error(
+      "CHECKOUT STATUS ERROR:",
+      error.message
+    );
 
     return res.status(503).json({
       success: false,
-      message:
-        "Checkout could not be completed. Please check your payment status before retrying.",
-      order_id: orderId,
-      payment_id: paymentId,
-      payment_status: "pending"
+      message: "Unable to verify checkout attempt."
     });
   }
-};
+}
