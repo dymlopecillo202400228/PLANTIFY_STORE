@@ -353,6 +353,68 @@
   flex-shrink: 0;
 }
 
+  .checkout-notice {
+  background: #edf7ef;
+  color: #216943;
+  border: 1px solid #cce5d1;
+  padding: 16px;
+  border-radius: 12px;
+  margin-bottom: 16px;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.checkout-previous-attempt {
+  background: #fff8ed;
+  border: 1px solid #f1d4aa;
+  border-radius: 12px;
+  padding: 16px;
+  margin-bottom: 16px;
+}
+
+.checkout-previous-attempt p {
+  margin: 0 0 8px;
+  color: #76501b;
+  font-size: 13px;
+}
+
+.checkout-previous-attempt strong {
+  display: block;
+  overflow-wrap: anywhere;
+  margin-bottom: 12px;
+  color: #5c3b10;
+}
+
+.checkout-cancel-button {
+  width: 100%;
+  border: none;
+  border-radius: 10px;
+  padding: 13px 16px;
+  background: #b42318;
+  color: #ffffff;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.checkout-cancel-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.checkout-cancel-note {
+  margin-top: 10px !important;
+  font-size: 12px !important;
+  line-height: 1.5;
+}
+
+.checkout-orders-link {
+  display: block;
+  text-align: center;
+  margin-top: 15px;
+  color: #216943;
+  font-weight: 600;
+}
+
 @media (max-width: 950px) {
   .checkout-layout {
     grid-template-columns: 1fr;

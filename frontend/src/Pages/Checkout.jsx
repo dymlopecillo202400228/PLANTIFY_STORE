@@ -9,6 +9,7 @@ import {
   Package,
   ShieldCheck
 } from "lucide-react";
+
 import { useAuth } from "../Context/AuthContext";
 import api from "../ApiClient/api";
 import "../Style/Checkout.css";
@@ -109,6 +110,12 @@ export default function Checkout() {
   const [cartItems, setCartItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [processing, setProcessing] = useState(false);
+  const [cancellingCheckout, setCancellingCheckout] =
+    useState(false);
+
+  const [previousOrderId, setPreviousOrderId] =
+    useState("");
+
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
@@ -119,26 +126,12 @@ export default function Checkout() {
     const handleOnline = () => setOnline(true);
     const handleOffline = () => setOnline(false);
 
-    window.addEventListener(
-      "online",
-      handleOnline
-    );
-
-    window.addEventListener(
-      "offline",
-      handleOffline
-    );
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
 
     return () => {
-      window.removeEventListener(
-        "online",
-        handleOnline
-      );
-
-      window.removeEventListener(
-        "offline",
-        handleOffline
-      );
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
     };
   }, []);
 
@@ -172,11 +165,9 @@ export default function Checkout() {
     const loadCart = async () => {
       if (!online) {
         setLoading(false);
-
         setError(
           "Checkout requires an internet connection."
         );
-
         return;
       }
 
@@ -193,30 +184,23 @@ export default function Checkout() {
           signal: controller.signal
         });
 
-        const items = extractCartItems(
-          response.data
-        );
+        const items = extractCartItems(response.data);
 
         if (!controller.signal.aborted) {
           setCartItems(items);
         }
-
       } catch (err) {
         if (controller.signal.aborted) return;
 
         setCartItems([]);
 
-        console.error(
-          "CART ERROR:",
-          err.message
-        );
+        console.error("CART ERROR:", err.message);
 
         setError(
           err.response?.data?.error?.message ||
           err.response?.data?.message ||
           "Unable to load your shopping cart."
         );
-
       } finally {
         if (!controller.signal.aborted) {
           setLoading(false);
@@ -227,15 +211,12 @@ export default function Checkout() {
     loadCart();
 
     return () => controller.abort();
-
   }, [online, user?.id]);
 
   const refreshCart = async () => {
     const response = await api.get("/cart");
 
-    const items = extractCartItems(
-      response.data
-    );
+    const items = extractCartItems(response.data);
 
     setCartItems(items);
 
@@ -264,7 +245,6 @@ export default function Checkout() {
 
   const getPrice = item => {
     const product = getProduct(item);
-
     return Number(product?.price || 0);
   };
 
@@ -274,10 +254,7 @@ export default function Checkout() {
 
   const total = cartItems.reduce(
     (sum, item) => {
-      return (
-        sum +
-        getPrice(item) * getQuantity(item)
-      );
+      return sum + getPrice(item) * getQuantity(item);
     },
     0
   );
@@ -288,6 +265,91 @@ export default function Checkout() {
     sessionStorage.removeItem(
       "plantify_last_order_id"
     );
+
+    setPreviousOrderId("");
+  };
+
+  const handleCancelPreviousCheckout = async () => {
+    if (
+      !previousOrderId ||
+      cancellingCheckout ||
+      processing
+    ) {
+      return;
+    }
+
+    if (!navigator.onLine) {
+      setError(
+        "You are offline. Connect to the internet to verify or cancel your payment."
+      );
+      return;
+    }
+
+    try {
+      setCancellingCheckout(true);
+      setError("");
+      setNotice("");
+
+      const response = await api.post(
+        "/payments/cancel",
+        {
+          order_id: previousOrderId
+        }
+      );
+
+      const result =
+        response.data?.data ||
+        response.data;
+
+      if (
+        response.data?.success === false ||
+        result?.success === false
+      ) {
+        throw new Error(
+          response.data?.message ||
+          result?.message ||
+          "The previous checkout could not be cancelled."
+        );
+      }
+
+      const status = String(
+        result?.status ||
+        result?.payment_status ||
+        ""
+      ).toLowerCase();
+
+      if (
+        status === "paid" ||
+        status === "completed"
+      ) {
+        setError(
+          "This payment has already been confirmed. Please check My Orders."
+        );
+        return;
+      }
+
+      clearCheckoutAttempt();
+
+      await refreshCart();
+
+      setNotice(
+        "The previous checkout has been closed. You can now start a new checkout."
+      );
+    } catch (err) {
+      console.error(
+        "CANCEL CHECKOUT ERROR:",
+        err.message
+      );
+
+      setError(
+        err.response?.data?.message ||
+        err.response?.data?.error?.message ||
+        err.message ||
+        "Unable to cancel the previous checkout. Please check My Orders."
+      );
+    } finally {
+      setCancellingCheckout(false);
+    }
   };
 
   const handleCheckout = async event => {
@@ -308,7 +370,6 @@ export default function Checkout() {
       setError(
         "You are offline. Checkout requires internet."
       );
-
       return;
     }
 
@@ -316,7 +377,6 @@ export default function Checkout() {
       setError(
         "Please log in before checkout."
       );
-
       return;
     }
 
@@ -324,7 +384,6 @@ export default function Checkout() {
       setError(
         "Your shopping cart is empty."
       );
-
       return;
     }
 
@@ -338,10 +397,7 @@ export default function Checkout() {
       postalCode: form.postalCode.trim()
     };
 
-    for (
-      const [field, value]
-      of Object.entries(customer)
-    ) {
+    for (const [field, value] of Object.entries(customer)) {
       if (!value) {
         setError(`${field} is required.`);
         return;
@@ -356,7 +412,6 @@ export default function Checkout() {
       setError(
         "Please enter a valid email address."
       );
-
       return;
     }
 
@@ -368,7 +423,6 @@ export default function Checkout() {
       setError(
         "Please enter a valid Philippine phone number."
       );
-
       return;
     }
 
@@ -376,7 +430,6 @@ export default function Checkout() {
       setError(
         "Please enter a valid four-digit postal code."
       );
-
       return;
     }
 
@@ -386,7 +439,6 @@ export default function Checkout() {
       return {
         product_id:
           item.product_id || product?.id,
-
         quantity: getQuantity(item)
       };
     });
@@ -401,7 +453,6 @@ export default function Checkout() {
       setError(
         "Your cart contains invalid products."
       );
-
       return;
     }
 
@@ -434,14 +485,13 @@ export default function Checkout() {
 
       if (storedAttempt) {
         try {
-          checkoutAttempt =
-            JSON.parse(storedAttempt);
-
+          checkoutAttempt = JSON.parse(
+            storedAttempt
+          );
         } catch {
           setError(
             "Unable to read your previous checkout. Please contact support."
           );
-
           return;
         }
       }
@@ -451,24 +501,21 @@ export default function Checkout() {
           setError(
             "Invalid checkout reference. Please contact support."
           );
-
           return;
         }
 
         let previousAttempt;
 
         try {
-          const attemptResponse =
-            await api.get(
-              `/payments/attempts/${encodeURIComponent(
-                checkoutAttempt.key
-              )}`
-            );
+          const attemptResponse = await api.get(
+            `/payments/attempts/${encodeURIComponent(
+              checkoutAttempt.key
+            )}`
+          );
 
           previousAttempt =
             attemptResponse.data?.data ||
             attemptResponse.data;
-
         } catch (err) {
           if (err.response?.status === 404) {
             setError(
@@ -479,7 +526,6 @@ export default function Checkout() {
               "Unable to verify your previous checkout. Please try again."
             );
           }
-
           return;
         }
 
@@ -488,11 +534,20 @@ export default function Checkout() {
         ).toLowerCase();
 
         const previousResponse =
-          previousAttempt?.response;
+          previousAttempt?.response ||
+          previousAttempt?.checkout ||
+          previousAttempt;
 
         const previousOrderId =
           extractOrderId(previousResponse) ||
+          previousAttempt?.order_id ||
           checkoutAttempt.orderId;
+
+        if (previousOrderId) {
+          setPreviousOrderId(
+            String(previousOrderId)
+          );
+        }
 
         const closedStatuses = [
           "cancelled",
@@ -508,67 +563,72 @@ export default function Checkout() {
           await refreshCart();
 
           setNotice(
-            "Your previous checkout has been closed. Review your cart and continue to Maya Payment again."
+            "Your previous checkout has been closed. You may continue with a new checkout."
           );
 
           return;
+        }
 
-        } else if (
-          previousStatus === "completed"
+        if (
+          previousStatus === "completed" ||
+          previousStatus === "paid"
         ) {
-          await refreshCart();
-
           clearCheckoutAttempt();
+
+          await refreshCart();
 
           setNotice(
             "Your previous payment has been confirmed. Please review your updated cart."
           );
 
           return;
+        }
 
-        } else {
-          const previousCheckoutUrl =
-            extractCheckoutUrl(previousResponse);
+        const previousCheckoutUrl =
+          extractCheckoutUrl(previousResponse);
 
-          if (
-            previousStatus === "pending" &&
-            checkoutAttempt.fingerprint ===
-              fingerprint &&
-            Number(
-              previousAttempt?.status_code
-            ) === 200 &&
-            isSecureUrl(previousCheckoutUrl) &&
-            previousOrderId
-          ) {
-            localStorage.setItem(
-              storageKey,
-              JSON.stringify({
-                ...checkoutAttempt,
-                orderId: String(previousOrderId)
-              })
+        const previousStatusCode = Number(
+          previousAttempt?.status_code ||
+          checkoutAttempt.status_code ||
+          0
+        );
+
+        if (
+          previousStatus === "pending" &&
+          checkoutAttempt.fingerprint === fingerprint &&
+          previousStatusCode > 0 &&
+          previousStatusCode < 500 &&
+          isSecureUrl(previousCheckoutUrl) &&
+          previousOrderId
+        ) {
+          localStorage.setItem(
+            storageKey,
+            JSON.stringify({
+              ...checkoutAttempt,
+              orderId: String(previousOrderId)
+            })
+          );
+
+          sessionStorage.setItem(
+            "plantify_last_order_id",
+            String(previousOrderId)
+          );
+
+          window.location.assign(
+            previousCheckoutUrl
+          );
+
+          redirecting = true;
+          return;
+        }
+
+        if (previousOrderId) {
+          try {
+            const orderResponse = await api.get(
+              `/orders/${encodeURIComponent(
+                previousOrderId
+              )}`
             );
-
-            sessionStorage.setItem(
-              "plantify_last_order_id",
-              String(previousOrderId)
-            );
-
-            window.location.assign(
-              previousCheckoutUrl
-            );
-
-            redirecting = true;
-
-            return;
-          }
-
-          if (previousOrderId) {
-            const orderResponse =
-              await api.get(
-                `/orders/${encodeURIComponent(
-                  previousOrderId
-                )}`
-              );
 
             const previousOrder =
               orderResponse.data?.order ||
@@ -581,44 +641,62 @@ export default function Checkout() {
 
             if (paymentStatus === "paid") {
               setError(
-                "Your payment is recorded as paid, but backend verification is not yet complete."
+                "Your payment is recorded as paid. Please check My Orders."
+              );
+              return;
+            }
+
+            if (
+              [
+                "cancelled",
+                "failed",
+                "expired"
+              ].includes(paymentStatus)
+            ) {
+              clearCheckoutAttempt();
+
+              await refreshCart();
+
+              setNotice(
+                "Your previous payment is closed. You may continue with a new checkout."
               );
 
               return;
             }
-          }
-
-          if (
-            checkoutAttempt.fingerprint !==
-            fingerprint
-          ) {
-            setError(
-              "Your previous checkout is still unresolved. Please verify or cancel the previous payment before starting another checkout."
+          } catch (err) {
+            console.error(
+              "PREVIOUS ORDER CHECK:",
+              err.message
             );
-
-            return;
           }
+        }
 
+        if (
+          checkoutAttempt.fingerprint !== fingerprint
+        ) {
           setError(
-            "Your previous checkout requires payment verification. Please check My Orders."
+            "Your previous checkout is still unresolved. Verify or cancel it before changing your checkout details."
           );
-
           return;
         }
-      }
 
-      if (!checkoutAttempt) {
-        checkoutAttempt = {
-          key: crypto.randomUUID(),
-          fingerprint,
-          createdAt: new Date().toISOString()
-        };
-
-        localStorage.setItem(
-          storageKey,
-          JSON.stringify(checkoutAttempt)
+        setError(
+          "Your previous checkout is still unresolved. Verify or cancel the previous payment before starting another checkout."
         );
+
+        return;
       }
+
+      checkoutAttempt = {
+        key: crypto.randomUUID(),
+        fingerprint,
+        createdAt: new Date().toISOString()
+      };
+
+      localStorage.setItem(
+        storageKey,
+        JSON.stringify(checkoutAttempt)
+      );
 
       requestStarted = true;
 
@@ -676,7 +754,6 @@ export default function Checkout() {
       window.location.assign(checkoutUrl);
 
       redirecting = true;
-
     } catch (err) {
       console.error(
         "CHECKOUT ERROR:",
@@ -693,36 +770,60 @@ export default function Checkout() {
         err.response?.data?.error?.message ||
         err.response?.data?.message;
 
+      const returnedOrderId =
+        extractOrderId(err.response?.data);
+
+      if (returnedOrderId) {
+        setPreviousOrderId(
+          String(returnedOrderId)
+        );
+
+        const saved = localStorage.getItem(
+          storageKey
+        );
+
+        if (saved) {
+          try {
+            const savedAttempt = JSON.parse(saved);
+
+            localStorage.setItem(
+              storageKey,
+              JSON.stringify({
+                ...savedAttempt,
+                orderId: String(returnedOrderId)
+              })
+            );
+          } catch {
+            // Preserve the existing saved attempt.
+          }
+        }
+      }
+
       if (status === 401) {
         setError(
           "Your login session has expired. Please log in again."
         );
-
       } else if (status === 403) {
         setError(
           "You are not authorized to perform this checkout."
         );
-
       } else if (
         status === 409 &&
         errorCode === "CHECKOUT_CLOSED"
       ) {
         setError(
-          "Your previous checkout is closed. Click Continue to Maya Payment again to refresh its status."
+          "Your previous checkout is closed. Please continue again to create a new checkout."
         );
-
       } else if (status === 409) {
         setError(
           message ||
           "Checkout is pending verification."
         );
-
       } else if (status === 422) {
         setError(
           message ||
           "Please check your shipping information."
         );
-
       } else if (
         requestStarted &&
         (!status || status >= 500)
@@ -730,7 +831,6 @@ export default function Checkout() {
         setError(
           "Checkout could not be confirmed. Your payment attempt has been retained to prevent duplicate payments."
         );
-
       } else {
         setError(
           message ||
@@ -738,7 +838,6 @@ export default function Checkout() {
           "Unable to continue to Maya Payment."
         );
       }
-
     } finally {
       if (!redirecting) {
         attempt.current = false;
@@ -802,7 +901,6 @@ export default function Checkout() {
   return (
     <main className="checkout-page">
       <div className="checkout-container">
-
         <Link
           to="/cart"
           className="checkout-back"
@@ -835,14 +933,12 @@ export default function Checkout() {
           className="checkout-layout"
         >
           <section className="checkout-card">
-
             <h2>
               <MapPin size={25} />
               Shipping Information
             </h2>
 
             <div className="checkout-fields">
-
               {fields.map(field => (
                 <div
                   className="checkout-field"
@@ -865,13 +961,10 @@ export default function Checkout() {
                   />
                 </div>
               ))}
-
             </div>
-
           </section>
 
           <section className="checkout-card checkout-summary">
-
             <h2>
               <ShoppingBag size={25} />
               Order Summary
@@ -881,9 +974,7 @@ export default function Checkout() {
               <p role="status">
                 Loading your cart...
               </p>
-
             ) : cartItems.length === 0 ? (
-
               <div className="checkout-empty">
                 <Package size={36} />
 
@@ -893,11 +984,8 @@ export default function Checkout() {
                   Continue Shopping
                 </Link>
               </div>
-
             ) : (
-
               <div className="checkout-items">
-
                 {cartItems.map(item => {
                   const product = getProduct(item);
 
@@ -912,13 +1000,11 @@ export default function Checkout() {
                     >
                       <div>
                         <strong>
-                          {product?.name ||
-                            "Product"}
+                          {product?.name || "Product"}
                         </strong>
 
                         <p>
-                          Quantity:{" "}
-                          {getQuantity(item)}
+                          Quantity: {getQuantity(item)}
                         </p>
                       </div>
 
@@ -931,16 +1017,13 @@ export default function Checkout() {
                     </div>
                   );
                 })}
-
               </div>
             )}
 
             <div className="checkout-total">
               <span>Estimated Total</span>
 
-              <strong>
-                {formatPrice(total)}
-              </strong>
+              <strong>{formatPrice(total)}</strong>
             </div>
 
             <p className="checkout-total-note">
@@ -964,16 +1047,7 @@ export default function Checkout() {
             {notice && (
               <div
                 role="status"
-                style={{
-                  background: "#edf7ef",
-                  color: "#216943",
-                  border: "1px solid #cce5d1",
-                  padding: "16px",
-                  borderRadius: "12px",
-                  marginBottom: "16px",
-                  fontSize: "14px",
-                  lineHeight: "1.6"
-                }}
+                className="checkout-notice"
               >
                 {notice}
               </div>
@@ -988,6 +1062,38 @@ export default function Checkout() {
               </div>
             )}
 
+            {previousOrderId && (
+              <div className="checkout-previous-attempt">
+                <p>
+                  Previous order reference:
+                </p>
+
+                <strong>
+                  {previousOrderId}
+                </strong>
+
+                <button
+                  type="button"
+                  onClick={handleCancelPreviousCheckout}
+                  disabled={
+                    cancellingCheckout ||
+                    processing ||
+                    !online
+                  }
+                  className="checkout-cancel-button"
+                >
+                  {cancellingCheckout
+                    ? "Verifying and Cancelling..."
+                    : "Cancel Previous Checkout"}
+                </button>
+
+                <p className="checkout-cancel-note">
+                  Only cancel if you do not want to
+                  continue the previous payment.
+                </p>
+              </div>
+            )}
+
             <button
               type="submit"
               className="checkout-submit"
@@ -996,7 +1102,8 @@ export default function Checkout() {
                 processing ||
                 loading ||
                 !user?.id ||
-                cartItems.length === 0
+                cartItems.length === 0 ||
+                cancellingCheckout
               }
             >
               {processing
@@ -1015,17 +1122,10 @@ export default function Checkout() {
 
             <Link
               to="/orders"
-              style={{
-                display: "block",
-                textAlign: "center",
-                marginTop: "15px",
-                color: "#216943",
-                fontWeight: "600"
-              }}
+              className="checkout-orders-link"
             >
               View My Orders
             </Link>
-
           </section>
         </form>
       </div>
