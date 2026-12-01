@@ -66,11 +66,13 @@ export const createCheckout = async (req, res) => {
       .filter(Boolean)
       .join(", ");
 
-    const { data: cartItems, error: cartError } =
-      await supabase
-        .from("cart_items")
-        .select("product_id, quantity")
-        .eq("user_id", userId);
+    const {
+      data: cartItems,
+      error: cartError
+    } = await supabase
+      .from("cart_items")
+      .select("product_id, quantity")
+      .eq("user_id", userId);
 
     if (cartError) throw cartError;
 
@@ -104,11 +106,13 @@ export const createCheckout = async (req, res) => {
       );
     }
 
-    const { data: products, error: productError } =
-      await supabase
-        .from("products")
-        .select("id, name, price, stock")
-        .in("id", [...quantities.keys()]);
+    const {
+      data: products,
+      error: productError
+    } = await supabase
+      .from("products")
+      .select("id, name, price, stock")
+      .in("id", [...quantities.keys()]);
 
     if (productError) throw productError;
 
@@ -150,7 +154,8 @@ export const createCheckout = async (req, res) => {
         );
       }
 
-      const subtotalCents = priceCents * quantity;
+      const subtotalCents =
+        priceCents * quantity;
 
       if (!Number.isSafeInteger(subtotalCents)) {
         throw new Error("Invalid product subtotal.");
@@ -182,27 +187,29 @@ export const createCheckout = async (req, res) => {
     orderId = randomUUID();
     paymentId = randomUUID();
 
-    const { data: savedOrder, error: orderError } =
-      await supabase
-        .from("orders")
-        .insert({
-          id: orderId,
-          user_id: userId,
-          customer_name: customer.fullName.trim(),
-          customer_email: customer.email.trim(),
-          customer_phone: customer.phone.trim(),
-          delivery_address: deliveryAddress,
-          shipping_address: customer.address.trim(),
-          city: customer.city.trim(),
-          province: customer.province.trim(),
-          postal_code: customer.postalCode.trim(),
-          total_amount: total,
-          status: "pending_payment",
-          payment_status: "pending",
-          shipping_details: customer
-        })
-        .select()
-        .single();
+    const {
+      data: savedOrder,
+      error: orderError
+    } = await supabase
+      .from("orders")
+      .insert({
+        id: orderId,
+        user_id: userId,
+        customer_name: customer.fullName.trim(),
+        customer_email: customer.email.trim(),
+        customer_phone: customer.phone.trim(),
+        delivery_address: deliveryAddress,
+        shipping_address: customer.address.trim(),
+        city: customer.city.trim(),
+        province: customer.province.trim(),
+        postal_code: customer.postalCode.trim(),
+        total_amount: total,
+        status: "pending_payment",
+        payment_status: "pending",
+        shipping_details: customer
+      })
+      .select()
+      .single();
 
     if (orderError) throw orderError;
 
@@ -215,23 +222,25 @@ export const createCheckout = async (req, res) => {
       subtotal: item.subtotal
     }));
 
-    const { error: itemsError } = await supabase
-      .from("order_items")
-      .insert(orderItems);
+    const { error: itemsError } =
+      await supabase
+        .from("order_items")
+        .insert(orderItems);
 
     if (itemsError) throw itemsError;
 
-    const { error: paymentInsertError } =
-      await supabase
-        .from("payments")
-        .insert({
-          id: paymentId,
-          order_id: orderId,
-          provider: "maya",
-          amount: total,
-          currency: "PHP",
-          status: "pending"
-        });
+    const {
+      error: paymentInsertError
+    } = await supabase
+      .from("payments")
+      .insert({
+        id: paymentId,
+        order_id: orderId,
+        provider: "maya",
+        amount: total,
+        currency: "PHP",
+        status: "pending"
+      });
 
     if (paymentInsertError) {
       throw paymentInsertError;
@@ -257,15 +266,16 @@ export const createCheckout = async (req, res) => {
       );
     }
 
-    const { error: paymentUpdateError } =
-      await supabase
-        .from("payments")
-        .update({
-          provider_checkout_id: checkoutId
-        })
-        .eq("id", paymentId)
-        .eq("order_id", orderId)
-        .eq("status", "pending");
+    const {
+      error: paymentUpdateError
+    } = await supabase
+      .from("payments")
+      .update({
+        provider_checkout_id: checkoutId
+      })
+      .eq("id", paymentId)
+      .eq("order_id", orderId)
+      .eq("status", "pending");
 
     if (paymentUpdateError) {
       throw paymentUpdateError;
@@ -292,16 +302,17 @@ export const createCheckout = async (req, res) => {
       }
     };
 
-    const { error: attemptUpdateError } =
-      await supabase
-        .from("checkout_attempts")
-        .update({
-          status: "pending",
-          response: successResponse,
-          status_code: 200
-        })
-        .eq("user_id", userId)
-        .eq("key", idempotencyKey);
+    const {
+      error: attemptUpdateError
+    } = await supabase
+      .from("checkout_attempts")
+      .update({
+        status: "pending",
+        response: successResponse,
+        status_code: 200
+      })
+      .eq("user_id", userId)
+      .eq("key", idempotencyKey);
 
     if (attemptUpdateError) {
       throw attemptUpdateError;
@@ -373,7 +384,10 @@ export async function getCheckoutAttempt(req, res) {
       });
     }
 
-    const { data, error } = await supabase
+    const {
+      data,
+      error
+    } = await supabase
       .from("checkout_attempts")
       .select("status, response, status_code")
       .eq("user_id", userId)
@@ -403,15 +417,17 @@ export async function getCheckoutAttempt(req, res) {
       });
     }
 
-    let { data: order, error: orderError } =
-      await supabase
-        .from("orders")
-        .select(
-          "id, user_id, total_amount, status, payment_status"
-        )
-        .eq("id", orderId)
-        .eq("user_id", userId)
-        .maybeSingle();
+    let {
+      data: order,
+      error: orderError
+    } = await supabase
+      .from("orders")
+      .select(
+        "id, user_id, total_amount, status, payment_status"
+      )
+      .eq("id", orderId)
+      .eq("user_id", userId)
+      .maybeSingle();
 
     if (orderError) throw orderError;
 
@@ -437,13 +453,15 @@ export async function getCheckoutAttempt(req, res) {
 
     order = refreshed.data;
 
-    const { data: payment, error: paymentError } =
-      await supabase
-        .from("payments")
-        .select("status, provider_checkout_id")
-        .eq("order_id", orderId)
-        .eq("provider", "maya")
-        .maybeSingle();
+    const {
+      data: payment,
+      error: paymentError
+    } = await supabase
+      .from("payments")
+      .select("status, provider_checkout_id")
+      .eq("order_id", orderId)
+      .eq("provider", "maya")
+      .maybeSingle();
 
     if (paymentError) throw paymentError;
 
@@ -468,9 +486,12 @@ export async function getCheckoutAttempt(req, res) {
     res.set("Cache-Control", "private, no-store");
 
     if (
-      ["completed", "failed", "cancelled", "expired"].includes(
-        verifiedStatus
-      )
+      [
+        "completed",
+        "failed",
+        "cancelled",
+        "expired"
+      ].includes(verifiedStatus)
     ) {
       await supabase
         .from("checkout_attempts")
@@ -505,12 +526,16 @@ export async function getCheckoutAttempt(req, res) {
 export const cancelCheckout = async (req, res) => {
   try {
     const userId = req.user?.id;
-    const { orderId } = req.body;
+
+    const orderId =
+      req.body?.orderId ||
+      req.body?.order_id;
 
     if (!userId) {
       return res.status(401).json({
         success: false,
-        message: "Please log in before cancelling checkout."
+        message:
+          "Please log in before cancelling checkout."
       });
     }
 
@@ -521,13 +546,17 @@ export const cancelCheckout = async (req, res) => {
       });
     }
 
-    const { data: order, error: orderError } =
-      await supabase
-        .from("orders")
-        .select("id,user_id,status,payment_status")
-        .eq("id", orderId)
-        .eq("user_id", userId)
-        .maybeSingle();
+    const {
+      data: order,
+      error: orderError
+    } = await supabase
+      .from("orders")
+      .select(
+        "id,user_id,status,payment_status,total_amount"
+      )
+      .eq("id", orderId)
+      .eq("user_id", userId)
+      .maybeSingle();
 
     if (orderError) throw orderError;
 
@@ -539,94 +568,222 @@ export const cancelCheckout = async (req, res) => {
     }
 
     if (
-      order.payment_status === "paid" ||
-      order.status === "paid"
+      ["paid", "completed"].includes(
+        String(order.payment_status).toLowerCase()
+      ) ||
+      String(order.status).toLowerCase() === "paid"
     ) {
       return res.status(409).json({
         success: false,
-        message: "This order is already paid."
+        status: "paid",
+        message:
+          "This order has already been paid. Please check My Orders."
       });
     }
 
     if (
-      order.payment_status === "cancelled" ||
-      order.status === "cancelled"
+      ["cancelled", "canceled"].includes(
+        String(order.payment_status).toLowerCase()
+      ) ||
+      String(order.status).toLowerCase() === "cancelled"
     ) {
-      return res.json({
+      return res.status(200).json({
         success: true,
         status: "cancelled",
-        message: "This order is already cancelled."
+        order_id: orderId,
+        message: "This checkout is already cancelled."
       });
     }
 
-    const { error: paymentError } =
-      await supabase
-        .from("payments")
-        .update({
-          status: "cancelled"
-        })
-        .eq("order_id", orderId)
-        .eq("provider", "maya")
-        .eq("status", "pending");
+    const {
+      data: payment,
+      error: paymentFetchError
+    } = await supabase
+      .from("payments")
+      .select("id,status")
+      .eq("order_id", orderId)
+      .eq("provider", "maya")
+      .maybeSingle();
 
-    if (paymentError) throw paymentError;
+    if (paymentFetchError) {
+      throw paymentFetchError;
+    }
 
-    const { error: updateOrderError } =
-      await supabase
-        .from("orders")
-        .update({
-          status: "cancelled",
-          payment_status: "cancelled"
-        })
-        .eq("id", orderId)
-        .eq("user_id", userId)
-        .eq("payment_status", "pending");
+    if (!payment) {
+      return res.status(404).json({
+        success: false,
+        message: "Payment record not found."
+      });
+    }
 
-    if (updateOrderError) throw updateOrderError;
+    const paymentStatus = String(
+      payment.status || ""
+    ).toLowerCase();
 
-    const { data: attempts, error: attemptsError } =
-      await supabase
-        .from("checkout_attempts")
-        .select("key,response")
-        .eq("user_id", userId);
+    if (
+      ["paid", "completed"].includes(paymentStatus)
+    ) {
+      return res.status(409).json({
+        success: false,
+        status: "paid",
+        message:
+          "This payment has already been confirmed. Please check My Orders."
+      });
+    }
 
-    if (attemptsError) throw attemptsError;
+    if (
+      ["cancelled", "canceled", "failed", "expired"].includes(
+        paymentStatus
+      )
+    ) {
+      return res.status(200).json({
+        success: true,
+        status: paymentStatus,
+        order_id: orderId,
+        message: "This payment is already closed."
+      });
+    }
 
-    const matchingAttempt = attempts?.find(
-      attempt =>
-        attempt.response?.order_id === orderId ||
-        attempt.response?.order?.id === orderId
-    );
+    await reconcilePendingOrder(order);
+
+    const {
+      data: verifiedOrder,
+      error: verifiedOrderError
+    } = await supabase
+      .from("orders")
+      .select("id,status,payment_status")
+      .eq("id", orderId)
+      .eq("user_id", userId)
+      .maybeSingle();
+
+    if (verifiedOrderError) {
+      throw verifiedOrderError;
+    }
+
+    if (
+      ["paid", "completed"].includes(
+        String(verifiedOrder?.payment_status).toLowerCase()
+      ) ||
+      String(verifiedOrder?.status).toLowerCase() === "paid"
+    ) {
+      return res.status(409).json({
+        success: false,
+        status: "paid",
+        message:
+          "Maya confirmed this payment. Please check My Orders."
+      });
+    }
+
+    if (
+      ["cancelled", "canceled", "failed", "expired"].includes(
+        String(verifiedOrder?.payment_status).toLowerCase()
+      )
+    ) {
+      return res.status(200).json({
+        success: true,
+        status: verifiedOrder.payment_status,
+        order_id: orderId,
+        message: "This checkout is already closed."
+      });
+    }
+
+    const {
+      error: paymentUpdateError
+    } = await supabase
+      .from("payments")
+      .update({
+        status: "cancelled"
+      })
+      .eq("id", payment.id)
+      .eq("status", "pending");
+
+    if (paymentUpdateError) {
+      throw paymentUpdateError;
+    }
+
+    const {
+      data: updatedOrder,
+      error: updateOrderError
+    } = await supabase
+      .from("orders")
+      .update({
+        status: "cancelled",
+        payment_status: "cancelled"
+      })
+      .eq("id", orderId)
+      .eq("user_id", userId)
+      .eq("payment_status", "pending")
+      .select("id,status,payment_status")
+      .maybeSingle();
+
+    if (updateOrderError) {
+      throw updateOrderError;
+    }
+
+    if (!updatedOrder) {
+      return res.status(409).json({
+        success: false,
+        message:
+          "The order status changed. Please verify the payment before cancelling."
+      });
+    }
+
+    const {
+      data: attempts,
+      error: attemptsError
+    } = await supabase
+      .from("checkout_attempts")
+      .select("key,response")
+      .eq("user_id", userId);
+
+    if (attemptsError) {
+      throw attemptsError;
+    }
+
+    const matchingAttempt = attempts?.find(attempt => {
+      const attemptOrderId =
+        attempt.response?.order_id ||
+        attempt.response?.orderId ||
+        attempt.response?.order?.id;
+
+      return String(attemptOrderId) === String(orderId);
+    });
 
     if (matchingAttempt) {
-      const { error: attemptUpdateError } =
-        await supabase
-          .from("checkout_attempts")
-          .update({
+      const {
+        error: attemptUpdateError
+      } = await supabase
+        .from("checkout_attempts")
+        .update({
+          status: "cancelled",
+          response: {
+            ...matchingAttempt.response,
             status: "cancelled",
-            response: {
-              ...matchingAttempt.response,
-              payment_status: "cancelled",
-              status: "cancelled"
-            },
-            status_code: 200
-          })
-          .eq("user_id", userId)
-          .eq("key", matchingAttempt.key);
+            payment_status: "cancelled",
+            order_id: orderId
+          },
+          status_code: 200
+        })
+        .eq("user_id", userId)
+        .eq("key", matchingAttempt.key);
 
       if (attemptUpdateError) {
         throw attemptUpdateError;
       }
     }
 
-    return res.json({
+    return res.status(200).json({
       success: true,
       status: "cancelled",
+      payment_status: "cancelled",
       order_id: orderId,
       message: "Checkout cancelled successfully."
     });
   } catch (error) {
-    console.error("CANCEL CHECKOUT ERROR:", error.message);
+    console.error(
+      "CANCEL CHECKOUT ERROR:",
+      error.message
+    );
 
     return res.status(500).json({
       success: false,

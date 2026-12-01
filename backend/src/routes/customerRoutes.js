@@ -4,6 +4,7 @@ import {authenticateUser,authorizeAdmin} from "../middleware/authMiddleware.js";
 
 const router = express.Router();
 
+
 router.use(authenticateUser, authorizeAdmin);
 router.get("/", getCustomers);
 router.post("/", createCustomer);
@@ -11,4 +12,3 @@ router.put("/:id", updateCustomer);
 router.delete("/:id", deleteCustomer);
 
 export default router;
-
