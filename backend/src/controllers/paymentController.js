@@ -1,3 +1,4 @@
+
 import { randomUUID } from "node:crypto";
 import { supabase } from "../config/Supabase.js";
 import { requestMayaCheckout } from "../services/mayaService.js";
@@ -500,3 +501,136 @@ export async function getCheckoutAttempt(req, res) {
     });
   }
 }
+
+export const cancelCheckout = async (req, res) => {
+  try {
+    const userId = req.user?.id;
+    const { orderId } = req.body;
+
+    if (!userId) {
+      return res.status(401).json({
+        success: false,
+        message: "Please log in before cancelling checkout."
+      });
+    }
+
+    if (!orderId) {
+      return res.status(422).json({
+        success: false,
+        message: "Order ID is required."
+      });
+    }
+
+    const { data: order, error: orderError } =
+      await supabase
+        .from("orders")
+        .select("id,user_id,status,payment_status")
+        .eq("id", orderId)
+        .eq("user_id", userId)
+        .maybeSingle();
+
+    if (orderError) throw orderError;
+
+    if (!order) {
+      return res.status(404).json({
+        success: false,
+        message: "Order not found."
+      });
+    }
+
+    if (
+      order.payment_status === "paid" ||
+      order.status === "paid"
+    ) {
+      return res.status(409).json({
+        success: false,
+        message: "This order is already paid."
+      });
+    }
+
+    if (
+      order.payment_status === "cancelled" ||
+      order.status === "cancelled"
+    ) {
+      return res.json({
+        success: true,
+        status: "cancelled",
+        message: "This order is already cancelled."
+      });
+    }
+
+    const { error: paymentError } =
+      await supabase
+        .from("payments")
+        .update({
+          status: "cancelled"
+        })
+        .eq("order_id", orderId)
+        .eq("provider", "maya")
+        .eq("status", "pending");
+
+    if (paymentError) throw paymentError;
+
+    const { error: updateOrderError } =
+      await supabase
+        .from("orders")
+        .update({
+          status: "cancelled",
+          payment_status: "cancelled"
+        })
+        .eq("id", orderId)
+        .eq("user_id", userId)
+        .eq("payment_status", "pending");
+
+    if (updateOrderError) throw updateOrderError;
+
+    const { data: attempts, error: attemptsError } =
+      await supabase
+        .from("checkout_attempts")
+        .select("key,response")
+        .eq("user_id", userId);
+
+    if (attemptsError) throw attemptsError;
+
+    const matchingAttempt = attempts?.find(
+      attempt =>
+        attempt.response?.order_id === orderId ||
+        attempt.response?.order?.id === orderId
+    );
+
+    if (matchingAttempt) {
+      const { error: attemptUpdateError } =
+        await supabase
+          .from("checkout_attempts")
+          .update({
+            status: "cancelled",
+            response: {
+              ...matchingAttempt.response,
+              payment_status: "cancelled",
+              status: "cancelled"
+            },
+            status_code: 200
+          })
+          .eq("user_id", userId)
+          .eq("key", matchingAttempt.key);
+
+      if (attemptUpdateError) {
+        throw attemptUpdateError;
+      }
+    }
+
+    return res.json({
+      success: true,
+      status: "cancelled",
+      order_id: orderId,
+      message: "Checkout cancelled successfully."
+    });
+  } catch (error) {
+    console.error("CANCEL CHECKOUT ERROR:", error.message);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to cancel checkout."
+    });
+  }
+};

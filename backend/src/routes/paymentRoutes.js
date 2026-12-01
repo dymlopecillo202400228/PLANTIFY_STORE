@@ -1,10 +1,14 @@
+
 import express from "express";
 import { authenticateUser } from "../middleware/authMiddleware.js";
 import { checkoutIdempotency } from "../middleware/checkoutIdempotency.js";
+
 import {
   createCheckout,
-  getCheckoutAttempt
+  getCheckoutAttempt,
+  cancelCheckout
 } from "../controllers/paymentController.js";
+
 import { handleMayaWebhook } from "../controllers/webhookController.js";
 
 const router = express.Router();
@@ -20,6 +24,12 @@ router.post(
   authenticateUser,
   checkoutIdempotency,
   createCheckout
+);
+
+router.post(
+  "/cancel",
+  authenticateUser,
+  cancelCheckout
 );
 
 router.post(
