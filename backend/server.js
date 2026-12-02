@@ -13,6 +13,7 @@ import webhookRoutes from "./src/routes/webhookRoutes.js";
 import adminRoutes from "./src/routes/adminRoutes.js";
 import aiRoutes from "./src/routes/aiRoutes.js";
 import profileRoutes from "./src/routes/profileRoutes.js";
+import couponRoutes from "./src/routes/couponRoutes.js";
 
 dotenv.config();
 
@@ -133,6 +134,7 @@ apiRouter.get("/health", (req, res) => {
   });
 });
 
+app.use("/api/v1/coupons", couponRoutes);
 apiRouter.use("/auth", authRoutes);
 apiRouter.use("/products", productRoutes);
 apiRouter.use("/categories", categoryRoutes);

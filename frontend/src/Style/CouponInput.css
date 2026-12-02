@@ -1,0 +1,135 @@
+
+.plantify-coupon {
+  padding: 20px;
+  border: 1px solid #dce8dc;
+  border-radius: 14px;
+  background: #ffffff;
+  margin: 20px 0;
+}
+
+.plantify-coupon-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: #24583c;
+  margin-bottom: 16px;
+}
+
+.plantify-coupon-heading h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.plantify-coupon-heading p {
+  margin: 4px 0 0;
+  color: #718575;
+  font-size: 13px;
+}
+
+.plantify-coupon-form {
+  display: flex;
+  gap: 10px;
+}
+
+.plantify-coupon-form input {
+  flex: 1;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid #dce8dc;
+  border-radius: 9px;
+  outline: none;
+  font-size: 14px;
+  text-transform: uppercase;
+}
+
+.plantify-coupon-form input:focus {
+  border-color: #24583c;
+  box-shadow: 0 0 0 3px rgba(36, 88, 60, 0.08);
+}
+
+.plantify-coupon-form button {
+  padding: 0 20px;
+  border: none;
+  border-radius: 9px;
+  background: #24583c;
+  color: white;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.plantify-coupon-form button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.plantify-coupon-applied {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 9px;
+  background: #edf6ed;
+  color: #24583c;
+}
+
+.plantify-coupon-applied div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.plantify-coupon-applied button {
+  border: none;
+  background: transparent;
+  color: #a33b35;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.plantify-coupon-message {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 12px 0 0;
+  font-size: 13px;
+}
+
+.plantify-coupon-message.success {
+  color: #24583c;
+}
+
+.plantify-coupon-message.error {
+  color: #b33a35;
+}
+
+.plantify-coupon-discount {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px dashed #dce8dc;
+  color: #24583c;
+  font-size: 14px;
+}
+
+.coupon-spinner {
+  animation: coupon-spin 1s linear infinite;
+}
+
+@keyframes coupon-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 480px) {
+  .plantify-coupon {
+    padding: 15px;
+  }
+
+  .plantify-coupon-form button {
+    padding: 0 14px;
+  }
+}

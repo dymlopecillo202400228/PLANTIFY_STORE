@@ -3,6 +3,9 @@ import { randomUUID } from "node:crypto";
 import { supabase } from "../config/Supabase.js";
 import { requestMayaCheckout } from "../services/mayaService.js";
 import { reconcilePendingOrder } from "../services/paymentReconciliation.js";
+import {
+  calculateCouponDiscount
+} from "../services/couponService.js";
 
 export const createCheckout = async (req, res) => {
   let orderId = null;
@@ -127,7 +130,7 @@ export const createCheckout = async (req, res) => {
     }
 
     const checkoutItems = [];
-    let totalCents = 0;
+    let subtotalCents = 0;
 
     for (const product of products) {
       const quantity = quantities.get(
@@ -154,27 +157,27 @@ export const createCheckout = async (req, res) => {
         );
       }
 
-      const subtotalCents =
+      const itemSubtotalCents =
         priceCents * quantity;
 
-      if (!Number.isSafeInteger(subtotalCents)) {
+      if (!Number.isSafeInteger(itemSubtotalCents)) {
         throw new Error("Invalid product subtotal.");
       }
 
-      totalCents += subtotalCents;
+      subtotalCents += itemSubtotalCents;
 
       checkoutItems.push({
         product_id: product.id,
         name: product.name,
         price: priceCents / 100,
         quantity,
-        subtotal: subtotalCents / 100
+        subtotal: itemSubtotalCents / 100
       });
     }
 
     if (
-      !Number.isSafeInteger(totalCents) ||
-      totalCents <= 0
+      !Number.isSafeInteger(subtotalCents) ||
+      subtotalCents <= 0
     ) {
       return res.status(422).json({
         success: false,
@@ -182,11 +185,50 @@ export const createCheckout = async (req, res) => {
       });
     }
 
-    const total = totalCents / 100;
+    // Original total calculated from Supabase products.
+    const subtotalAmount = subtotalCents / 100;
+
+    // Coupon is optional.
+    const couponCode =
+      typeof req.body.couponCode === "string"
+        ? req.body.couponCode.trim()
+        : "";
+
+    let discountAmount = 0;
+    let finalTotal = subtotalAmount;
+    let appliedCoupon = null;
+
+    // Validate the coupon again during checkout.
+    if (couponCode) {
+      const couponResult =
+        await calculateCouponDiscount(
+          couponCode,
+          subtotalAmount
+        );
+
+      appliedCoupon = couponResult.coupon;
+      discountAmount = couponResult.discount;
+      finalTotal = couponResult.total;
+    }
+
+    const finalTotalCents = Math.round(
+      finalTotal * 100
+    );
+
+    if (
+      !Number.isSafeInteger(finalTotalCents) ||
+      finalTotalCents < 0
+    ) {
+      return res.status(422).json({
+        success: false,
+        message: "Invalid discounted checkout amount."
+      });
+    }
 
     orderId = randomUUID();
     paymentId = randomUUID();
 
+    // Create the order with the discounted total.
     const {
       data: savedOrder,
       error: orderError
@@ -195,17 +237,27 @@ export const createCheckout = async (req, res) => {
       .insert({
         id: orderId,
         user_id: userId,
+
         customer_name: customer.fullName.trim(),
         customer_email: customer.email.trim(),
         customer_phone: customer.phone.trim(),
+
         delivery_address: deliveryAddress,
         shipping_address: customer.address.trim(),
         city: customer.city.trim(),
         province: customer.province.trim(),
         postal_code: customer.postalCode.trim(),
-        total_amount: total,
+
+        subtotal_amount: subtotalAmount,
+        discount_amount: discountAmount,
+        coupon_code: appliedCoupon?.code || null,
+        coupon_id: appliedCoupon?.id || null,
+
+        total_amount: finalTotal,
+
         status: "pending_payment",
         payment_status: "pending",
+
         shipping_details: customer
       })
       .select()
@@ -213,6 +265,7 @@ export const createCheckout = async (req, res) => {
 
     if (orderError) throw orderError;
 
+    // Save the original product prices in order_items.
     const orderItems = checkoutItems.map(item => ({
       order_id: orderId,
       product_id: item.product_id,
@@ -222,13 +275,15 @@ export const createCheckout = async (req, res) => {
       subtotal: item.subtotal
     }));
 
-    const { error: itemsError } =
-      await supabase
-        .from("order_items")
-        .insert(orderItems);
+    const {
+      error: itemsError
+    } = await supabase
+      .from("order_items")
+      .insert(orderItems);
 
     if (itemsError) throw itemsError;
 
+    // Payment amount must equal the discounted order total.
     const {
       error: paymentInsertError
     } = await supabase
@@ -237,7 +292,7 @@ export const createCheckout = async (req, res) => {
         id: paymentId,
         order_id: orderId,
         provider: "maya",
-        amount: total,
+        amount: finalTotal,
         currency: "PHP",
         status: "pending"
       });
@@ -246,8 +301,9 @@ export const createCheckout = async (req, res) => {
       throw paymentInsertError;
     }
 
+    // Send the discounted total to Maya.
     const result = await requestMayaCheckout(
-      total,
+      finalTotal,
       orderId,
       customer,
       checkoutItems
@@ -285,20 +341,35 @@ export const createCheckout = async (req, res) => {
       success: true,
       message:
         "Checkout created. Payment is pending verification.",
+
       cart_cleared: false,
+
       order_id: orderId,
       payment_id: paymentId,
       checkout_id: checkoutId,
+
       checkoutUrl,
       checkout_url: checkoutUrl,
+
       payment_status: "pending",
-      total,
+
+      subtotal: subtotalAmount,
+      discount: discountAmount,
+      coupon_code: appliedCoupon?.code || null,
+      total: finalTotal,
+
       items: checkoutItems,
+
       order: {
         id: savedOrder.id,
         status: "pending_payment",
         payment_status: "pending",
-        total_amount: total
+
+        subtotal_amount: subtotalAmount,
+        discount_amount: discountAmount,
+        coupon_code: appliedCoupon?.code || null,
+
+        total_amount: finalTotal
       }
     };
 
@@ -343,16 +414,17 @@ export const createCheckout = async (req, res) => {
 
     if (req.user?.id && idempotencyKey) {
       try {
-        const { error: attemptError } =
-          await supabase
-            .from("checkout_attempts")
-            .update({
-              status: "pending",
-              response: errorResponse,
-              status_code: 503
-            })
-            .eq("user_id", req.user.id)
-            .eq("key", idempotencyKey);
+        const {
+          error: attemptError
+        } = await supabase
+          .from("checkout_attempts")
+          .update({
+            status: "pending",
+            response: errorResponse,
+            status_code: 503
+          })
+          .eq("user_id", req.user.id)
+          .eq("key", idempotencyKey);
 
         if (attemptError) {
           console.error(

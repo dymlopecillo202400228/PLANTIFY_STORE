@@ -13,6 +13,7 @@ import {
 
 import { useAuth } from "../Context/AuthContext";
 import api from "../ApiClient/api";
+import CouponInput from "../Components/CouponInput";
 import "../Style/Checkout.css";
 
 const initialForm = {
@@ -112,6 +113,10 @@ export default function Checkout() {
   const [previousOrderId, setPreviousOrderId] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+
+  // Coupon state
+  const [couponCode, setCouponCode] = useState("");
+  const [couponDiscount, setCouponDiscount] = useState(0);
 
   const storageKey = `plantify_checkout_attempt_${user?.id}`;
 
@@ -232,6 +237,23 @@ export default function Checkout() {
     setNotice("");
   };
 
+  // Coupon handlers
+  const handleCouponApplied = coupon => {
+    setCouponCode(coupon.code);
+    setCouponDiscount(Number(coupon.discount || 0));
+
+    setError("");
+    setNotice("");
+  };
+
+  const handleCouponRemoved = () => {
+    setCouponCode("");
+    setCouponDiscount(0);
+
+    setError("");
+    setNotice("");
+  };
+
   const getProduct = item => {
     return item.product || item.products || item;
   };
@@ -248,6 +270,11 @@ export default function Checkout() {
   const total = cartItems.reduce(
     (sum, item) => sum + getPrice(item) * getQuantity(item),
     0
+  );
+
+  const estimatedTotal = Math.max(
+    0,
+    total - couponDiscount
   );
 
   const clearCheckoutAttempt = () => {
@@ -345,6 +372,9 @@ export default function Checkout() {
       clearCheckoutAttempt();
 
       await refreshCart();
+
+      setCouponCode("");
+      setCouponDiscount(0);
 
       setNotice(
         "Previous checkout cancelled successfully. You can now start a new checkout."
@@ -455,9 +485,11 @@ export default function Checkout() {
     try {
       setProcessing(true);
 
+      // Coupon code is included in the fingerprint and checkout payload.
       const payload = {
         customer,
-        items
+        items,
+        couponCode: couponCode || null
       };
 
       const fingerprint = await createFingerprint(payload);
@@ -539,6 +571,9 @@ export default function Checkout() {
           clearCheckoutAttempt();
           await refreshCart();
 
+          setCouponCode("");
+          setCouponDiscount(0);
+
           setNotice(
             "Your previous checkout has been closed. You may continue with a new checkout."
           );
@@ -552,6 +587,9 @@ export default function Checkout() {
         ) {
           clearCheckoutAttempt();
           await refreshCart();
+
+          setCouponCode("");
+          setCouponDiscount(0);
 
           setNotice(
             "Your previous payment has been confirmed. Please review your updated cart."
@@ -628,6 +666,9 @@ export default function Checkout() {
             ) {
               clearCheckoutAttempt();
               await refreshCart();
+
+              setCouponCode("");
+              setCouponDiscount(0);
 
               setNotice(
                 "Your previous payment is closed. You may continue with a new checkout."
@@ -952,13 +993,37 @@ export default function Checkout() {
               </div>
             )}
 
+            {/* Coupon section */}
+            {!loading && cartItems.length > 0 && (
+              <CouponInput
+                subtotal={total}
+                onCouponApplied={handleCouponApplied}
+                onCouponRemoved={handleCouponRemoved}
+              />
+            )}
+
+            {/* Subtotal */}
             <div className="checkout-total">
-              <span>Estimated Total</span>
+              <span>Subtotal</span>
               <strong>{formatPrice(total)}</strong>
             </div>
 
+            {/* Coupon discount */}
+            {couponDiscount > 0 && (
+              <div className="checkout-total checkout-discount">
+                <span>Coupon Discount</span>
+                <strong>-{formatPrice(couponDiscount)}</strong>
+              </div>
+            )}
+
+            {/* Discounted total preview */}
+            <div className="checkout-total">
+              <span>Estimated Total</span>
+              <strong>{formatPrice(estimatedTotal)}</strong>
+            </div>
+
             <p className="checkout-total-note">
-              The backend will verify the final amount using current product prices.
+              The backend will verify the final amount using current product prices and coupon rules.
             </p>
 
             <div className="checkout-payment-info">
