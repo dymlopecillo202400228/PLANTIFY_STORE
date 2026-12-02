@@ -1,3 +1,4 @@
+
 import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
@@ -16,8 +17,13 @@ import profileRoutes from "./src/routes/profileRoutes.js";
 dotenv.config();
 
 const app = express();
-
 const PORT = process.env.PORT || 5000;
+
+const normalizeOrigin = origin =>
+  String(origin || "")
+    .trim()
+    .replace(/\/+$/, "")
+    .toLowerCase();
 
 const allowedOrigins = [
   "http://localhost:5173",
@@ -25,43 +31,61 @@ const allowedOrigins = [
   "http://localhost:4173",
   ...(process.env.FRONTEND_URL || "")
     .split(",")
-    .map(url => url.trim().replace(/\/+$/, ""))
+    .map(origin => origin.trim())
     .filter(Boolean)
-];
-app.use(
-  cors({
-    origin: (origin, callback) => {
-      if (!origin || allowedOrigins.includes(origin)) {
-        return callback(null, true);
-      }
+]
+  .map(normalizeOrigin)
+  .filter(Boolean);
 
-      return callback(new Error("Origin not allowed by CORS."));
-    },
+const corsOptions = {
+  origin: (origin, callback) => {
+    if (!origin) {
+      return callback(null, true);
+    }
 
-    methods: [
-      "GET",
-      "POST",
-      "PUT",
-      "PATCH",
-      "DELETE",
-      "OPTIONS"
-    ],
+    const normalizedOrigin = normalizeOrigin(origin);
 
-    allowedHeaders: [
-      "Content-Type",
-      "Authorization",
-      "Idempotency-Key",
-      "Cache-Control",
-      "Pragma",
-      "Accept",
-      "X-Requested-With"
-    ],
+    if (allowedOrigins.includes(normalizedOrigin)) {
+      return callback(null, true);
+    }
 
-    credentials: true,
+    console.error("CORS BLOCKED ORIGIN:", origin);
+    console.error(
+      "ALLOWED FRONTEND ORIGINS:",
+      allowedOrigins
+    );
 
-    optionsSuccessStatus: 204
-  })
-);
+    return callback(
+      new Error("Origin not allowed by CORS.")
+    );
+  },
+
+  methods: [
+    "GET",
+    "POST",
+    "PUT",
+    "PATCH",
+    "DELETE",
+    "OPTIONS"
+  ],
+
+  allowedHeaders: [
+    "Content-Type",
+    "Authorization",
+    "Idempotency-Key",
+    "Cache-Control",
+    "Pragma",
+    "Accept",
+    "X-Requested-With"
+  ],
+
+  credentials: true,
+  optionsSuccessStatus: 204
+};
+
+app.use(cors(corsOptions));
+
+app.options(/.*/, cors(corsOptions));
 
 app.use(
   express.json({
