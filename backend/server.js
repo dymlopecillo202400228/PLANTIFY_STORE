@@ -25,7 +25,7 @@ const normalizeOrigin = origin =>
     .replace(/\/+$/, "")
     .toLowerCase();
 
-const allowedOrigins = [
+const configuredOrigins = [
   "http://localhost:5173",
   "http://localhost:5174",
   "http://localhost:4173",
@@ -33,9 +33,25 @@ const allowedOrigins = [
     .split(",")
     .map(origin => origin.trim())
     .filter(Boolean)
-]
-  .map(normalizeOrigin)
-  .filter(Boolean);
+].map(normalizeOrigin);
+
+const allowedOrigins = [...new Set(configuredOrigins)];
+
+const isAllowedVercelOrigin = origin => {
+  try {
+    const hostname = new URL(origin).hostname.toLowerCase();
+
+    return (
+      hostname === "plantify-store.vercel.app" ||
+      (
+        hostname.startsWith("plantify-store-") &&
+        hostname.endsWith("-dym9.vercel.app")
+      )
+    );
+  } catch {
+    return false;
+  }
+};
 
 const corsOptions = {
   origin: (origin, callback) => {
@@ -45,19 +61,17 @@ const corsOptions = {
 
     const normalizedOrigin = normalizeOrigin(origin);
 
-    if (allowedOrigins.includes(normalizedOrigin)) {
+    if (
+      allowedOrigins.includes(normalizedOrigin) ||
+      isAllowedVercelOrigin(normalizedOrigin)
+    ) {
       return callback(null, true);
     }
 
     console.error("CORS BLOCKED ORIGIN:", origin);
-    console.error(
-      "ALLOWED FRONTEND ORIGINS:",
-      allowedOrigins
-    );
+    console.error("ALLOWED FRONTEND ORIGINS:", allowedOrigins);
 
-    return callback(
-      new Error("Origin not allowed by CORS.")
-    );
+    return callback(new Error("Origin not allowed by CORS."));
   },
 
   methods: [
@@ -84,7 +98,6 @@ const corsOptions = {
 };
 
 app.use(cors(corsOptions));
-
 app.options(/.*/, cors(corsOptions));
 
 app.use(
